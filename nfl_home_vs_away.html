@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFL Thanksgiving - a Home from Home?</title>
+<style>
+  :root {
+    --bg: #081430; --panel: #0f2048; --ink: #eaf0ff; --muted: #9fb2e3; --gold: #ffd23f; --away: #ffffff; --tie: #9aa5b1;
+    --home-zone: #7a1f2b; --away-zone: #1f3b73; --line: #27407a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 28px; }
+  h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.6rem); letter-spacing: .01em; }
+  .sub { margin: 6px 0 16px; color: var(--muted); font-size: clamp(.9rem, 1.8vw, 1.05rem); }
+  .board { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; margin-bottom: 14px; }
+  .team { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .team .name { font-weight: 700; letter-spacing: .14em; font-size: .85rem; }
+  .team .num { font-family: Consolas, "Courier New", monospace; font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .team.away { border-left: 8px solid var(--away-zone); } .team.home { border-right: 8px solid var(--home-zone); flex-direction: row-reverse; }
+  .team.home .num { color: var(--gold); } .team.away .num { color: var(--away); }
+  .mid { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 18px; text-align: center; min-width: 120px; }
+  .mid .lab { color: var(--muted); font-size: .75rem; letter-spacing: .12em; }
+  .mid .num { font-family: Consolas, "Courier New", monospace; font-size: 1.6rem; font-weight: 700; color: var(--tie); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .controls .lab { color: var(--muted); font-size: .8rem; letter-spacing: .1em; margin-right: 4px; }
+  button.chip { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .9rem; cursor: pointer; min-height: 36px; }
+  button.chip[aria-pressed="true"] { background: var(--gold); color: #1a1a1a; border-color: var(--gold); font-weight: 700; }
+  button.chip:focus-visible, .dot:focus-visible, label.file:focus-within { outline: 3px solid #ffffff; outline-offset: 2px; }
+  .stage { position: relative; background: var(--panel); border-radius: 12px; padding: 8px; border: 1px solid var(--line); }
+  svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .dot { cursor: pointer; transition: transform .6s ease, opacity .4s ease; }
+  .dot circle { stroke: #0b1220; stroke-width: 1.2; }
+  .dot text { font: 700 9px Consolas, "Courier New", monospace; fill: #0b1220; pointer-events: none; text-anchor: middle; dominant-baseline: central; }
+  .dot.off { opacity: 0; pointer-events: none; }
+  .dot:hover circle, .dot:focus circle { stroke: #ff4d6d; stroke-width: 3; }
+  .tip { position: absolute; pointer-events: none; background: #0b1220; border: 1px solid #5b74b8; border-radius: 8px; padding: 8px 10px; font-size: .85rem; line-height: 1.35;
+         max-width: 260px; box-shadow: 0 6px 18px rgba(0,0,0,.45); opacity: 0; transition: opacity .12s; z-index: 5; }
+  .tip.show { opacity: 1; } .tip b { color: var(--gold); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 12px 4px 0; color: var(--muted); font-size: .9rem; align-items: center; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #0b1220; vertical-align: -2px; margin-right: 6px; }
+  .note { color: var(--muted); font-size: .82rem; margin-top: 12px; line-height: 1.5; }
+  .loader { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); font-size: .85rem; }
+  label.file { border: 1px dashed #5b74b8; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  label.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .banner { background: #3a2a00; border: 1px solid #a37a00; color: #ffe08a; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: .9rem; display: none; }
+  .empty { text-align: center; padding: 38px 12px; color: var(--muted); display: none; }
+  .dragging .stage { outline: 3px dashed var(--gold); }
+  .top { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; margin-bottom: 12px; }
+  .top .board { margin-bottom: 12px; }
+  .goal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 8px; margin: 0; }
+  .goal figcaption { color: var(--muted); font-size: .75rem; letter-spacing: .1em; text-align: center; padding: 2px 0 4px; }
+  .goal svg { border-radius: 8px; }
+  .fill { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .5s ease; }
+  .timeline { display: flex; gap: 10px; align-items: center; margin: 0 0 4px; flex-wrap: wrap; }
+  .timeline input[type=range] { flex: 1; min-width: 160px; accent-color: var(--gold); height: 28px; }
+  .timeline .yr { font-family: Consolas, "Courier New", monospace; font-weight: 700; min-width: 11ch; color: var(--gold); }
+  @media (max-width: 860px) { .top { grid-template-columns: 1fr; } .goal { max-width: 340px; margin: 0 auto; } }
+  @media (max-width: 640px) { .board { grid-template-columns: 1fr 1fr; } .mid { grid-column: 1 / -1; order: 3; } }
+  html { -webkit-text-size-adjust: 100%; }
+  .wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .stage svg { touch-action: manipulation; }
+  .nonum .dot text { display: none; }
+  .portrait .dot text { transform: rotate(-90deg); }
+  @media (max-width: 480px) {
+    .wrap { padding-top: 12px; padding-bottom: 20px; }
+    .stage { padding: 4px; border-radius: 10px; }
+    .team { padding: 8px 10px; } .team .name { letter-spacing: .06em; font-size: .72rem; }
+    .timeline .yr { min-width: 0; flex-basis: 100%; }
+    .legend { gap: 8px 16px; font-size: .82rem; }
+    .tip { max-width: 220px; font-size: .8rem; }
+  }
+  @media (pointer: coarse) { button.chip { min-height: 44px; padding: 8px 16px; } .timeline input[type=range] { height: 40px; } }
+  @media (max-height: 480px) and (orientation: landscape) { .wrap { padding-top: 8px; } h1 { font-size: 1.4rem; } .sub { margin-bottom: 8px; } }
+  @media (min-width: 1500px) { .wrap { max-width: 1480px; } }
+  @media (prefers-reduced-motion: reduce) { .dot, .fill { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NFL Thanksgiving - a Home from Home?</h1>
+  <p class="sub" id="sub">Every NFL Thanksgiving game on the pitch: the further a dot is from the 50-yard line, the bigger the winning margin.</p>
+  <div class="banner" id="demoBanner" role="status">Demo data: synthetic placeholder games, not real results. Load the real CSV below.</div>
+
+  <div class="top">
+    <div>
+      <div class="board">
+        <div class="team away"><span class="name">AWAY WINS</span><span class="num" id="nAway">0</span></div>
+        <div class="mid"><div class="lab">TIES</div><div class="num" id="nTie">0</div></div>
+        <div class="team home"><span class="name">HOME WINS</span><span class="num" id="nHome">0</span></div>
+      </div>
+      <div class="controls" id="chips" role="group" aria-label="Filter by decade"><span class="lab">DECADE</span></div>
+      <div class="timeline">
+        <button class="chip" id="play" type="button" aria-label="Play the seasons">&#9654; Play seasons</button>
+        <input type="range" id="year" aria-label="Show games through this year" min="0" max="0" value="0">
+        <span class="yr" id="yearLab"></span>
+      </div>
+    </div>
+    <figure class="goal">
+      <figcaption>RUNNING TALLY</figcaption>
+      <svg id="goal" viewBox="0 0 300 300" role="img" aria-label="Running tally of home wins, away wins and ties on goalposts"></svg>
+    </figure>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg id="pitch" viewBox="0 0 1200 533.33" role="img" aria-labelledby="pitchTitle pitchDesc">
+      <title id="pitchTitle">Football pitch showing each Thanksgiving game as a dot</title>
+      <desc id="pitchDesc">Each dot is one game. Dots right of the 50-yard line are home wins, left are away wins. One yard equals one point of winning margin.</desc>
+    </svg>
+    <div class="empty" id="empty">No games loaded yet. Drop the CSV onto this page, or use the button below.</div>
+    <div class="tip" id="tip" role="tooltip"></div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--gold)"></i>Home team won</span>
+    <span><i style="background:var(--away)"></i>Away team won</span>
+    <span><i style="background:var(--tie)"></i>Tie</span>
+    <span>Number in the dot: points of margin</span>
+  </div>
+
+  <p class="note" id="skipNote" style="margin-top:8px"></p>
+
+  <div class="loader">
+    <label class="file"><input type="file" id="file" accept=".csv,text/csv">Load a CSV of games</label>
+    <button class="chip" id="demoBtn" type="button">Show demo data</button>
+    <span id="status"></span>
+  </div>
+
+  <p class="note">One point of margin is one yard from the 50-yard line (a tie sits on it). Right of the 50 is the home team, left is the away team. Dots are spread up and down only so they do not overlap, so height means nothing.
+    Margin is home score minus away score. Dates are shown day-month-year. Unofficial fan project; game results from the SIS Thanksgiving games data supplied with the Shorts in Sports challenge.</p>
+</div>
+
+<script>
+"use strict";
+/* The build script replaces null below with the games from the CSV. */
+const EMBEDDED = [{"season": "1920", "date": "11/25/1920", "away": "All-Tonawanda", "as": 14, "home": "Rochester Jeffersons", "hs": 3, "winner": "All-Tonawanda", "stadium": ""}, {"season": "1920", "date": "11/25/1920", "away": "Canton Bulldogs", "as": 0, "home": "Akron Pros", "hs": 7, "winner": "Akron Pros", "stadium": ""}, {"season": "1920", "date": "11/25/1920", "away": "Columbus Panhandles", "as": 0, "home": "Elyria Athletics", "hs": 0, "winner": "Tie", "stadium": ""}, {"season": "1920", "date": "11/25/1920", "away": "Decatur Staleys", "as": 6, "home": "Chicago Tigers", "hs": 0, "winner": "Decatur Staleys", "stadium": ""}, {"season": "1920", "date": "11/25/1920", "away": "Detroit Heralds", "as": 0, "home": "Dayton Triangles", "hs": 28, "winner": "Dayton Triangles", "stadium": ""}, {"season": "1920", "date": "11/25/1920", "away": "Hammond Pros", "as": 0, "home": "Chicago Boosters", "hs": 27, "winner": "Chicago Boosters", "stadium": ""}, {"season": "1921", "date": "11/24/1921", "away": "Buffalo All-Americans", "as": 7, "home": "Chicago Staleys", "hs": 6, "winner": "Buffalo All-Americans", "stadium": ""}, {"season": "1921", "date": "11/24/1921", "away": "Canton Bulldogs", "as": 14, "home": "Akron Pros", "hs": 0, "winner": "Canton Bulldogs", "stadium": ""}, {"season": "1922", "date": "11/30/1922", "away": "Akron Pros", "as": 0, "home": "Canton Bulldogs", "hs": 14, "winner": "Canton Bulldogs", "stadium": ""}, {"season": "1922", "date": "11/30/1922", "away": "Buffalo All-Americans", "as": 21, "home": "Rochester Jeffersons", "hs": 0, "winner": "Buffalo All-Americans", "stadium": ""}, {"season": "1922", "date": "11/30/1922", "away": "Chicago Bears", "as": 0, "home": "Chicago Cardinals", "hs": 6, "winner": "Chicago Cardinals", "stadium": ""}, {"season": "1922", "date": "11/30/1922", "away": "Milwaukee Badgers", "as": 0, "home": "Racine Legion", "hs": 3, "winner": "Racine Legion", "stadium": ""}, {"season": "1922", "date": "11/30/1922", "away": "Oorang Indians", "as": 18, "home": "Columbus Panhandles", "hs": 6, "winner": "Oorang Indians", "stadium": ""}, {"season": "1923", "date": "11/29/1923", "away": "Buffalo All-Americans", "as": 0, "home": "Akron Pros", "hs": 2, "winner": "Akron Pros", "stadium": ""}, {"season": "1923", "date": "11/29/1923", "away": "Chicago Cardinals", "as": 0, "home": "Chicago Bears", "hs": 3, "winner": "Chicago Bears", "stadium": ""}, {"season": "1923", "date": "11/29/1923", "away": "Hammond Pros", "as": 0, "home": "Green Bay Packers", "hs": 19, "winner": "Green Bay Packers", "stadium": ""}, {"season": "1923", "date": "11/29/1923", "away": "Milwaukee Badgers", "as": 16, "home": "Racine Legion", "hs": 0, "winner": "Milwaukee Badgers", "stadium": ""}, {"season": "1923", "date": "11/29/1923", "away": "Toledo Maroons", "as": 0, "home": "Canton Bulldogs", "hs": 28, "winner": "Canton Bulldogs", "stadium": ""}, {"season": "1924", "date": "11/27/1924", "away": "Buffalo Bisons", "as": 0, "home": "Akron Pros", "hs": 22, "winner": "Akron Pros", "stadium": ""}, {"season": "1924", "date": "11/27/1924", "away": "Chicago Bears", "as": 21, "home": "Chicago Cardinals", "hs": 0, "winner": "Chicago Bears", "stadium": ""}, {"season": "1924", "date": "11/27/1924", "away": "Dayton Triangles", "as": 7, "home": "Frankford Yellow Jackets", "hs": 32, "winner": "Frankford Yellow Jackets", "stadium": ""}, {"season": "1924", "date": "11/27/1924", "away": "Green Bay Packers", "as": 17, "home": "Kansas City Blues", "hs": 6, "winner": "Green Bay Packers", "stadium": ""}, {"season": "1924", "date": "11/27/1924", "away": "Milwaukee Badgers", "as": 10, "home": "Cleveland Bulldogs", "hs": 53, "winner": "Cleveland Bulldogs", "stadium": ""}, {"season": "1925", "date": "11/26/1925", "away": "Chicago Cardinals", "as": 0, "home": "Chicago Bears", "hs": 0, "winner": "Tie", "stadium": ""}, {"season": "1925", "date": "11/26/1925", "away": "Green Bay Packers", "as": 0, "home": "Pottsville Maroons", "hs": 31, "winner": "Pottsville Maroons", "stadium": ""}, {"season": "1925", "date": "11/26/1925", "away": "Kansas City Cowboys", "as": 17, "home": "Cleveland Bulldogs", "hs": 0, "winner": "Kansas City Cowboys", "stadium": ""}, {"season": "1925", "date": "11/26/1925", "away": "Rock Island Independents", "as": 6, "home": "Detroit Panthers", "hs": 3, "winner": "Rock Island Independents", "stadium": ""}, {"season": "1926", "date": "11/25/1926", "away": "Akron Pros", "as": 0, "home": "Canton Bulldogs", "hs": 0, "winner": "Tie", "stadium": ""}, {"season": "1926", "date": "11/25/1926", "away": "Chicago Cardinals", "as": 0, "home": "Chicago Bears", "hs": 0, "winner": "Tie", "stadium": ""}, {"season": "1926", "date": "11/25/1926", "away": "Green Bay Packers", "as": 14, "home": "Frankford Yellow Jackets", "hs": 20, "winner": "Frankford Yellow Jackets", "stadium": ""}, {"season": "1926", "date": "11/25/1926", "away": "Los Angeles Buccaneers", "as": 9, "home": "Detroit Panthers", "hs": 6, "winner": "Los Angeles Buccaneers", "stadium": ""}, {"season": "1926", "date": "11/25/1926", "away": "New York Giants", "as": 17, "home": "Brooklyn Lions", "hs": 0, "winner": "New York Giants", "stadium": ""}, {"season": "1926", "date": "11/25/1926", "away": "Providence Steam Roller", "as": 0, "home": "Pottsville Maroons", "hs": 8, "winner": "Pottsville Maroons", "stadium": ""}, {"season": "1927", "date": "11/24/1927", "away": "Chicago Cardinals", "as": 3, "home": "Chicago Bears", "hs": 0, "winner": "Chicago Cardinals", "stadium": ""}, {"season": "1927", "date": "11/24/1927", "away": "Cleveland Bulldogs", "as": 30, "home": "New York Yankees", "hs": 19, "winner": "Cleveland Bulldogs", "stadium": ""}, {"season": "1927", "date": "11/24/1927", "away": "Green Bay Packers", "as": 17, "home": "Frankford Yellow Jackets", "hs": 9, "winner": "Green Bay Packers", "stadium": ""}, {"season": "1927", "date": "11/24/1927", "away": "Providence Steam Roller", "as": 0, "home": "Pottsville Maroons", "hs": 6, "winner": "Pottsville Maroons", "stadium": ""}, {"season": "1928", "date": "11/29/1928", "away": "Chicago Cardinals", "as": 0, "home": "Chicago Bears", "hs": 34, "winner": "Chicago Bears", "stadium": ""}, {"season": "1928", "date": "11/29/1928", "away": "Dayton Triangles", "as": 0, "home": "Detroit Wolverines", "hs": 33, "winner": "Detroit Wolverines", "stadium": "University of Detroit Stadium"}, {"season": "1928", "date": "11/29/1928", "away": "Green Bay Packers", "as": 0, "home": "Frankford Yellow Jackets", "hs": 2, "winner": "Frankford Yellow Jackets", "stadium": ""}, {"season": "1928", "date": "11/29/1928", "away": "Providence Steam Roller", "as": 7, "home": "Pottsville Maroons", "hs": 0, "winner": "Providence Steam Roller", "stadium": ""}, {"season": "1929", "date": "11/28/1929", "away": "Chicago Cardinals", "as": 40, "home": "Chicago Bears", "hs": 6, "winner": "Chicago Cardinals", "stadium": ""}, {"season": "1929", "date": "11/28/1929", "away": "Green Bay Packers", "as": 0, "home": "Frankford Yellow Jackets", "hs": 0, "winner": "Tie", "stadium": ""}, {"season": "1929", "date": "11/28/1929", "away": "New York Giants", "as": 21, "home": "Staten Island Stapletons", "hs": 7, "winner": "New York Giants", "stadium": ""}, {"season": "1930", "date": "11/27/1930", "away": "Chicago Cardinals", "as": 0, "home": "Chicago Bears", "hs": 6, "winner": "Chicago Bears", "stadium": ""}, {"season": "1930", "date": "11/27/1930", "away": "Green Bay Packers", "as": 25, "home": "Frankford Yellow Jackets", "hs": 7, "winner": "Green Bay Packers", "stadium": ""}, {"season": "1930", "date": "11/27/1930", "away": "New York Giants", "as": 6, "home": "Staten Island Stapletons", "hs": 7, "winner": "Staten Island Stapletons", "stadium": ""}, {"season": "1930", "date": "11/27/1930", "away": "Providence Steam Roller", "as": 12, "home": "Brooklyn Dodgers", "hs": 33, "winner": "Brooklyn Dodgers", "stadium": ""}, {"season": "1931", "date": "11/26/1931", "away": "Chicago Cardinals", "as": 7, "home": "Chicago Bears", "hs": 18, "winner": "Chicago Bears", "stadium": ""}, {"season": "1931", "date": "11/26/1931", "away": "Green Bay Packers", "as": 38, "home": "Providence Steam Roller", "hs": 7, "winner": "Green Bay Packers", "stadium": ""}, {"season": "1931", "date": "11/26/1931", "away": "New York Giants", "as": 6, "home": "Staten Island Stapletons", "hs": 9, "winner": "Staten Island Stapletons", "stadium": ""}, {"season": "1932", "date": "11/24/1932", "away": "Chicago Cardinals", "as": 0, "home": "Chicago Bears", "hs": 34, "winner": "Chicago Bears", "stadium": ""}, {"season": "1932", "date": "11/24/1932", "away": "Green Bay Packers", "as": 7, "home": "Brooklyn Dodgers", "hs": 0, "winner": "Green Bay Packers", "stadium": ""}, {"season": "1932", "date": "11/24/1932", "away": "New York Giants", "as": 13, "home": "Staten Island Stapletons", "hs": 13, "winner": "Tie", "stadium": ""}, {"season": "1933", "date": "11/30/1933", "away": "Chicago Bears", "as": 22, "home": "Chicago Cardinals", "hs": 6, "winner": "Chicago Bears", "stadium": ""}, {"season": "1933", "date": "11/30/1933", "away": "New York Giants", "as": 10, "home": "Brooklyn Dodgers", "hs": 0, "winner": "New York Giants", "stadium": ""}, {"season": "1934", "date": "11/29/1934", "away": "Chicago Bears", "as": 19, "home": "Detroit Lions", "hs": 16, "winner": "Chicago Bears", "stadium": "University of Detroit Stadium"}, {"season": "1934", "date": "11/29/1934", "away": "Green Bay Packers", "as": 0, "home": "Chicago Cardinals", "hs": 6, "winner": "Chicago Cardinals", "stadium": ""}, {"season": "1934", "date": "11/29/1934", "away": "New York Giants", "as": 27, "home": "Brooklyn Dodgers", "hs": 0, "winner": "New York Giants", "stadium": ""}, {"season": "1935", "date": "11/28/1935", "away": "Chicago Bears", "as": 2, "home": "Detroit Lions", "hs": 14, "winner": "Detroit Lions", "stadium": "University of Detroit Stadium"}, {"season": "1935", "date": "11/28/1935", "away": "Green Bay Packers", "as": 7, "home": "Chicago Cardinals", "hs": 9, "winner": "Chicago Cardinals", "stadium": ""}, {"season": "1935", "date": "11/28/1935", "away": "New York Giants", "as": 21, "home": "Brooklyn Dodgers", "hs": 0, "winner": "New York Giants", "stadium": ""}, {"season": "1936", "date": "11/26/1936", "away": "Chicago Bears", "as": 7, "home": "Detroit Lions", "hs": 13, "winner": "Detroit Lions", "stadium": "University of Detroit Stadium"}, {"season": "1936", "date": "11/26/1936", "away": "New York Giants", "as": 14, "home": "Brooklyn Dodgers", "hs": 0, "winner": "New York Giants", "stadium": ""}, {"season": "1937", "date": "11/25/1937", "away": "Chicago Bears", "as": 13, "home": "Detroit Lions", "hs": 0, "winner": "Chicago Bears", "stadium": "University of Detroit Stadium"}, {"season": "1937", "date": "11/25/1937", "away": "New York Giants", "as": 13, "home": "Brooklyn Dodgers", "hs": 13, "winner": "Tie", "stadium": ""}, {"season": "1938", "date": "11/24/1938", "away": "Chicago Bears", "as": 7, "home": "Detroit Lions", "hs": 14, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1938", "date": "11/24/1938", "away": "New York Giants", "as": 7, "home": "Brooklyn Dodgers", "hs": 7, "winner": "Tie", "stadium": ""}, {"season": "1939", "date": "11/23/1939", "away": "Pittsburgh Steelers", "as": 14, "home": "Philadelphia Eagles", "hs": 17, "winner": "Philadelphia Eagles", "stadium": ""}, {"season": "1940", "date": "11/28/1940", "away": "Pittsburgh Steelers", "as": 7, "home": "Philadelphia Eagles", "hs": 0, "winner": "Pittsburgh Steelers", "stadium": ""}, {"season": "1945", "date": "11/22/1945", "away": "Cleveland Rams", "as": 28, "home": "Detroit Lions", "hs": 21, "winner": "Cleveland Rams", "stadium": "Tiger Stadium"}, {"season": "1946", "date": "11/28/1946", "away": "Boston Yanks", "as": 34, "home": "Detroit Lions", "hs": 10, "winner": "Boston Yanks", "stadium": "Tiger Stadium"}, {"season": "1947", "date": "11/27/1947", "away": "Chicago Bears", "as": 34, "home": "Detroit Lions", "hs": 14, "winner": "Chicago Bears", "stadium": "Tiger Stadium"}, {"season": "1948", "date": "11/25/1948", "away": "Chicago Cardinals", "as": 28, "home": "Detroit Lions", "hs": 14, "winner": "Chicago Cardinals", "stadium": "Tiger Stadium"}, {"season": "1949", "date": "11/24/1949", "away": "Chicago Bears", "as": 28, "home": "Detroit Lions", "hs": 7, "winner": "Chicago Bears", "stadium": "Tiger Stadium"}, {"season": "1950", "date": "11/23/1950", "away": "New York Yanks", "as": 14, "home": "Detroit Lions", "hs": 49, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1950", "date": "11/23/1950", "away": "Pittsburgh Steelers", "as": 28, "home": "Chicago Cardinals", "hs": 17, "winner": "Pittsburgh Steelers", "stadium": ""}, {"season": "1951", "date": "11/22/1951", "away": "Green Bay Packers", "as": 35, "home": "Detroit Lions", "hs": 52, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1952", "date": "11/27/1952", "away": "Chicago Bears", "as": 23, "home": "Dallas Texans", "hs": 27, "winner": "Dallas Texans", "stadium": "Rubber Bowl (Akron OH)"}, {"season": "1952", "date": "11/27/1952", "away": "Green Bay Packers", "as": 24, "home": "Detroit Lions", "hs": 48, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1953", "date": "11/26/1953", "away": "Green Bay Packers", "as": 15, "home": "Detroit Lions", "hs": 34, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1954", "date": "11/25/1954", "away": "Green Bay Packers", "as": 24, "home": "Detroit Lions", "hs": 28, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1955", "date": "11/24/1955", "away": "Green Bay Packers", "as": 10, "home": "Detroit Lions", "hs": 24, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1956", "date": "11/22/1956", "away": "Green Bay Packers", "as": 24, "home": "Detroit Lions", "hs": 20, "winner": "Green Bay Packers", "stadium": "Tiger Stadium"}, {"season": "1957", "date": "11/28/1957", "away": "Green Bay Packers", "as": 6, "home": "Detroit Lions", "hs": 18, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1958", "date": "11/27/1958", "away": "Green Bay Packers", "as": 14, "home": "Detroit Lions", "hs": 24, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1959", "date": "11/26/1959", "away": "Green Bay Packers", "as": 24, "home": "Detroit Lions", "hs": 17, "winner": "Green Bay Packers", "stadium": "Tiger Stadium"}, {"season": "1960", "date": "11/24/1960", "away": "Green Bay Packers", "as": 10, "home": "Detroit Lions", "hs": 23, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1961", "date": "11/23/1961", "away": "Green Bay Packers", "as": 17, "home": "Detroit Lions", "hs": 9, "winner": "Green Bay Packers", "stadium": "Tiger Stadium"}, {"season": "1962", "date": "11/22/1962", "away": "Green Bay Packers", "as": 14, "home": "Detroit Lions", "hs": 26, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1963", "date": "11/28/1963", "away": "Green Bay Packers", "as": 13, "home": "Detroit Lions", "hs": 13, "winner": "Tie", "stadium": "Tiger Stadium"}, {"season": "1964", "date": "11/26/1964", "away": "Chicago Bears", "as": 27, "home": "Detroit Lions", "hs": 24, "winner": "Chicago Bears", "stadium": "Tiger Stadium"}, {"season": "1965", "date": "11/25/1965", "away": "Baltimore Colts", "as": 24, "home": "Detroit Lions", "hs": 24, "winner": "Tie", "stadium": "Tiger Stadium"}, {"season": "1966", "date": "11/24/1966", "away": "Cleveland Browns", "as": 14, "home": "Dallas Cowboys", "hs": 26, "winner": "Dallas Cowboys", "stadium": ""}, {"season": "1966", "date": "11/24/1966", "away": "San Francisco 49ers", "as": 41, "home": "Detroit Lions", "hs": 14, "winner": "San Francisco 49ers", "stadium": "Tiger Stadium"}, {"season": "1967", "date": "11/23/1967", "away": "Los Angeles Rams", "as": 31, "home": "Detroit Lions", "hs": 7, "winner": "Los Angeles Rams", "stadium": "Tiger Stadium"}, {"season": "1967", "date": "11/23/1967", "away": "St. Louis Cardinals", "as": 21, "home": "Dallas Cowboys", "hs": 46, "winner": "Dallas Cowboys", "stadium": ""}, {"season": "1968", "date": "11/28/1968", "away": "Philadelphia Eagles", "as": 12, "home": "Detroit Lions", "hs": 0, "winner": "Philadelphia Eagles", "stadium": "Tiger Stadium"}, {"season": "1968", "date": "11/28/1968", "away": "Washington Redskins", "as": 20, "home": "Dallas Cowboys", "hs": 29, "winner": "Dallas Cowboys", "stadium": ""}, {"season": "1969", "date": "11/27/1969", "away": "Minnesota Vikings", "as": 27, "home": "Detroit Lions", "hs": 0, "winner": "Minnesota Vikings", "stadium": "Tiger Stadium"}, {"season": "1969", "date": "11/27/1969", "away": "San Francisco 49ers", "as": 24, "home": "Dallas Cowboys", "hs": 24, "winner": "Tie", "stadium": ""}, {"season": "1970", "date": "11/26/1970", "away": "Green Bay Packers", "as": 3, "home": "Dallas Cowboys", "hs": 16, "winner": "Dallas Cowboys", "stadium": ""}, {"season": "1970", "date": "11/26/1970", "away": "Oakland Raiders", "as": 14, "home": "Detroit Lions", "hs": 28, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1971", "date": "11/25/1971", "away": "Kansas City Chiefs", "as": 21, "home": "Detroit Lions", "hs": 32, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1971", "date": "11/25/1971", "away": "Los Angeles Rams", "as": 21, "home": "Dallas Cowboys", "hs": 28, "winner": "Dallas Cowboys", "stadium": ""}, {"season": "1972", "date": "11/23/1972", "away": "New York Jets", "as": 20, "home": "Detroit Lions", "hs": 37, "winner": "Detroit Lions", "stadium": "Tiger Stadium"}, {"season": "1972", "date": "11/23/1972", "away": "San Francisco 49ers", "as": 31, "home": "Dallas Cowboys", "hs": 10, "winner": "San Francisco 49ers", "stadium": ""}, {"season": "1973", "date": "11/22/1973", "away": "Miami Dolphins", "as": 14, "home": "Dallas Cowboys", "hs": 7, "winner": "Miami Dolphins", "stadium": ""}, {"season": "1973", "date": "11/22/1973", "away": "Washington Redskins", "as": 20, "home": "Detroit Lions", "hs": 0, "winner": "Washington Redskins", "stadium": "Tiger Stadium"}, {"season": "1974", "date": "11/28/1974", "away": "Denver Broncos", "as": 31, "home": "Detroit Lions", "hs": 27, "winner": "Denver Broncos", "stadium": "Tiger Stadium"}, {"season": "1974", "date": "11/28/1974", "away": "Washington Redskins", "as": 23, "home": "Dallas Cowboys", "hs": 24, "winner": "Dallas Cowboys", "stadium": ""}, {"season": "1975", "date": "11/27/1975", "away": "Buffalo Bills", "as": 32, "home": "St. Louis Cardinals", "hs": 14, "winner": "Buffalo Bills", "stadium": ""}, {"season": "1975", "date": "11/27/1975", "away": "Los Angeles Rams", "as": 20, "home": "Detroit Lions", "hs": 0, "winner": "Los Angeles Rams", "stadium": "Pontiac Silverdome"}, {"season": "1976", "date": "11/25/1976", "away": "Buffalo Bills", "as": 14, "home": "Detroit Lions", "hs": 27, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1976", "date": "11/25/1976", "away": "St. Louis Cardinals", "as": 14, "home": "Dallas Cowboys", "hs": 19, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1977", "date": "11/24/1977", "away": "Chicago Bears", "as": 31, "home": "Detroit Lions", "hs": 14, "winner": "Chicago Bears", "stadium": "Pontiac Silverdome"}, {"season": "1977", "date": "11/24/1977", "away": "Miami Dolphins", "as": 55, "home": "St. Louis Cardinals", "hs": 14, "winner": "Miami Dolphins", "stadium": ""}, {"season": "1978", "date": "11/23/1978", "away": "Denver Broncos", "as": 14, "home": "Detroit Lions", "hs": 17, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1978", "date": "11/23/1978", "away": "Washington Redskins", "as": 10, "home": "Dallas Cowboys", "hs": 37, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1979", "date": "11/22/1979", "away": "Chicago Bears", "as": 0, "home": "Detroit Lions", "hs": 20, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1979", "date": "11/22/1979", "away": "Houston Oilers", "as": 30, "home": "Dallas Cowboys", "hs": 24, "winner": "Houston Oilers", "stadium": "Texas Stadium"}, {"season": "1980", "date": "11/27/1980", "away": "Chicago Bears", "as": 23, "home": "Detroit Lions", "hs": 17, "winner": "Chicago Bears", "stadium": "Pontiac Silverdome"}, {"season": "1980", "date": "11/27/1980", "away": "Seattle Seahawks", "as": 7, "home": "Dallas Cowboys", "hs": 51, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1981", "date": "11/26/1981", "away": "Chicago Bears", "as": 9, "home": "Dallas Cowboys", "hs": 10, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1981", "date": "11/26/1981", "away": "Kansas City Chiefs", "as": 10, "home": "Detroit Lions", "hs": 27, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1982", "date": "11/25/1982", "away": "Cleveland Browns", "as": 14, "home": "Dallas Cowboys", "hs": 31, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1982", "date": "11/25/1982", "away": "New York Giants", "as": 13, "home": "Detroit Lions", "hs": 6, "winner": "New York Giants", "stadium": "Pontiac Silverdome"}, {"season": "1983", "date": "11/24/1983", "away": "Pittsburgh Steelers", "as": 3, "home": "Detroit Lions", "hs": 45, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1983", "date": "11/24/1983", "away": "St. Louis Cardinals", "as": 17, "home": "Dallas Cowboys", "hs": 35, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1984", "date": "11/22/1984", "away": "Green Bay Packers", "as": 28, "home": "Detroit Lions", "hs": 31, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1984", "date": "11/22/1984", "away": "New England Patriots", "as": 17, "home": "Dallas Cowboys", "hs": 20, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1985", "date": "11/28/1985", "away": "New York Jets", "as": 20, "home": "Detroit Lions", "hs": 31, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1985", "date": "11/28/1985", "away": "St. Louis Cardinals", "as": 17, "home": "Dallas Cowboys", "hs": 35, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1986", "date": "11/27/1986", "away": "Green Bay Packers", "as": 44, "home": "Detroit Lions", "hs": 40, "winner": "Green Bay Packers", "stadium": "Pontiac Silverdome"}, {"season": "1986", "date": "11/27/1986", "away": "Seattle Seahawks", "as": 31, "home": "Dallas Cowboys", "hs": 14, "winner": "Seattle Seahawks", "stadium": "Texas Stadium"}, {"season": "1987", "date": "11/26/1987", "away": "Kansas City Chiefs", "as": 27, "home": "Detroit Lions", "hs": 20, "winner": "Kansas City Chiefs", "stadium": "Pontiac Silverdome"}, {"season": "1987", "date": "11/26/1987", "away": "Minnesota Vikings", "as": 44, "home": "Dallas Cowboys", "hs": 38, "winner": "Minnesota Vikings", "stadium": "Texas Stadium"}, {"season": "1988", "date": "11/24/1988", "away": "Houston Oilers", "as": 25, "home": "Dallas Cowboys", "hs": 17, "winner": "Houston Oilers", "stadium": "Texas Stadium"}, {"season": "1988", "date": "11/24/1988", "away": "Minnesota Vikings", "as": 23, "home": "Detroit Lions", "hs": 0, "winner": "Minnesota Vikings", "stadium": "Pontiac Silverdome"}, {"season": "1989", "date": "11/23/1989", "away": "Cleveland Browns", "as": 10, "home": "Detroit Lions", "hs": 13, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1989", "date": "11/23/1989", "away": "Philadelphia Eagles", "as": 27, "home": "Dallas Cowboys", "hs": 0, "winner": "Philadelphia Eagles", "stadium": "Texas Stadium"}, {"season": "1990", "date": "11/22/1990", "away": "Denver Broncos", "as": 27, "home": "Detroit Lions", "hs": 40, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1990", "date": "11/22/1990", "away": "Washington Redskins", "as": 17, "home": "Dallas Cowboys", "hs": 27, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1991", "date": "11/28/1991", "away": "Chicago Bears", "as": 6, "home": "Detroit Lions", "hs": 16, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1991", "date": "11/28/1991", "away": "Pittsburgh Steelers", "as": 10, "home": "Dallas Cowboys", "hs": 20, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1992", "date": "11/26/1992", "away": "Houston Oilers", "as": 24, "home": "Detroit Lions", "hs": 21, "winner": "Houston Oilers", "stadium": "Pontiac Silverdome"}, {"season": "1992", "date": "11/26/1992", "away": "New York Giants", "as": 3, "home": "Dallas Cowboys", "hs": 30, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1993", "date": "11/25/1993", "away": "Chicago Bears", "as": 10, "home": "Detroit Lions", "hs": 6, "winner": "Chicago Bears", "stadium": "Pontiac Silverdome"}, {"season": "1993", "date": "11/25/1993", "away": "Miami Dolphins", "as": 16, "home": "Dallas Cowboys", "hs": 14, "winner": "Miami Dolphins", "stadium": "Texas Stadium"}, {"season": "1994", "date": "11/24/1994", "away": "Buffalo Bills", "as": 21, "home": "Detroit Lions", "hs": 35, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1994", "date": "11/24/1994", "away": "Green Bay Packers", "as": 31, "home": "Dallas Cowboys", "hs": 42, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1995", "date": "11/23/1995", "away": "Kansas City Chiefs", "as": 12, "home": "Dallas Cowboys", "hs": 24, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1995", "date": "11/23/1995", "away": "Minnesota Vikings", "as": 38, "home": "Detroit Lions", "hs": 44, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1996", "date": "11/28/1996", "away": "Kansas City Chiefs", "as": 28, "home": "Detroit Lions", "hs": 24, "winner": "Kansas City Chiefs", "stadium": "Pontiac Silverdome"}, {"season": "1996", "date": "11/28/1996", "away": "Washington Redskins", "as": 10, "home": "Dallas Cowboys", "hs": 21, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "1997", "date": "11/27/1997", "away": "Chicago Bears", "as": 20, "home": "Detroit Lions", "hs": 55, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1997", "date": "11/27/1997", "away": "Tennessee Oilers", "as": 27, "home": "Dallas Cowboys", "hs": 14, "winner": "Tennessee Oilers", "stadium": "Texas Stadium"}, {"season": "1998", "date": "11/26/1998", "away": "Minnesota Vikings", "as": 46, "home": "Dallas Cowboys", "hs": 36, "winner": "Minnesota Vikings", "stadium": "Texas Stadium"}, {"season": "1998", "date": "11/26/1998", "away": "Pittsburgh Steelers", "as": 16, "home": "Detroit Lions", "hs": 19, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1999", "date": "11/25/1999", "away": "Chicago Bears", "as": 17, "home": "Detroit Lions", "hs": 21, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "1999", "date": "11/25/1999", "away": "Miami Dolphins", "as": 0, "home": "Dallas Cowboys", "hs": 20, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "2000", "date": "11/23/2000", "away": "Minnesota Vikings", "as": 27, "home": "Dallas Cowboys", "hs": 15, "winner": "Minnesota Vikings", "stadium": "Texas Stadium"}, {"season": "2000", "date": "11/23/2000", "away": "New England Patriots", "as": 9, "home": "Detroit Lions", "hs": 34, "winner": "Detroit Lions", "stadium": "Pontiac Silverdome"}, {"season": "2001", "date": "11/22/2001", "away": "Denver Broncos", "as": 26, "home": "Dallas Cowboys", "hs": 24, "winner": "Denver Broncos", "stadium": "Texas Stadium"}, {"season": "2001", "date": "11/22/2001", "away": "Green Bay Packers", "as": 29, "home": "Detroit Lions", "hs": 27, "winner": "Green Bay Packers", "stadium": "Pontiac Silverdome"}, {"season": "2002", "date": "11/28/2002", "away": "New England Patriots", "as": 20, "home": "Detroit Lions", "hs": 12, "winner": "New England Patriots", "stadium": "Ford Field"}, {"season": "2002", "date": "11/28/2002", "away": "Washington Redskins", "as": 20, "home": "Dallas Cowboys", "hs": 27, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "2003", "date": "11/27/2003", "away": "Green Bay Packers", "as": 14, "home": "Detroit Lions", "hs": 22, "winner": "Detroit Lions", "stadium": "Ford Field"}, {"season": "2003", "date": "11/27/2003", "away": "Miami Dolphins", "as": 40, "home": "Dallas Cowboys", "hs": 21, "winner": "Miami Dolphins", "stadium": "Texas Stadium"}, {"season": "2004", "date": "11/25/2004", "away": "Chicago Bears", "as": 7, "home": "Dallas Cowboys", "hs": 21, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "2004", "date": "11/25/2004", "away": "Indianapolis Colts", "as": 41, "home": "Detroit Lions", "hs": 9, "winner": "Indianapolis Colts", "stadium": "Ford Field"}, {"season": "2005", "date": "11/24/2005", "away": "Atlanta Falcons", "as": 27, "home": "Detroit Lions", "hs": 7, "winner": "Atlanta Falcons", "stadium": "Ford Field"}, {"season": "2005", "date": "11/24/2005", "away": "Denver Broncos", "as": 24, "home": "Dallas Cowboys", "hs": 21, "winner": "Denver Broncos", "stadium": "Texas Stadium"}, {"season": "2006", "date": "11/23/2006", "away": "Denver Broncos", "as": 10, "home": "Kansas City Chiefs", "hs": 19, "winner": "Kansas City Chiefs", "stadium": ""}, {"season": "2006", "date": "11/23/2006", "away": "Miami Dolphins", "as": 27, "home": "Detroit Lions", "hs": 10, "winner": "Miami Dolphins", "stadium": "Ford Field"}, {"season": "2006", "date": "11/23/2006", "away": "Tampa Bay Buccaneers", "as": 10, "home": "Dallas Cowboys", "hs": 38, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "2007", "date": "11/22/2007", "away": "Green Bay Packers", "as": 37, "home": "Detroit Lions", "hs": 26, "winner": "Green Bay Packers", "stadium": "Ford Field"}, {"season": "2007", "date": "11/22/2007", "away": "Indianapolis Colts", "as": 31, "home": "Atlanta Falcons", "hs": 13, "winner": "Indianapolis Colts", "stadium": ""}, {"season": "2007", "date": "11/22/2007", "away": "New York Jets", "as": 3, "home": "Dallas Cowboys", "hs": 34, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "2008", "date": "11/27/2008", "away": "Arizona Cardinals", "as": 20, "home": "Philadelphia Eagles", "hs": 48, "winner": "Philadelphia Eagles", "stadium": ""}, {"season": "2008", "date": "11/27/2008", "away": "Seattle Seahawks", "as": 9, "home": "Dallas Cowboys", "hs": 34, "winner": "Dallas Cowboys", "stadium": "Texas Stadium"}, {"season": "2008", "date": "11/27/2008", "away": "Tennessee Titans", "as": 47, "home": "Detroit Lions", "hs": 10, "winner": "Tennessee Titans", "stadium": "Ford Field"}, {"season": "2009", "date": "11/26/2009", "away": "Green Bay Packers", "as": 34, "home": "Detroit Lions", "hs": 12, "winner": "Green Bay Packers", "stadium": "Ford Field"}, {"season": "2009", "date": "11/26/2009", "away": "New York Giants", "as": 6, "home": "Denver Broncos", "hs": 26, "winner": "Denver Broncos", "stadium": ""}, {"season": "2009", "date": "11/26/2009", "away": "Oakland Raiders", "as": 7, "home": "Dallas Cowboys", "hs": 24, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2010", "date": "11/25/2010", "away": "Cincinnati Bengals", "as": 10, "home": "New York Jets", "hs": 26, "winner": "New York Jets", "stadium": ""}, {"season": "2010", "date": "11/25/2010", "away": "New England Patriots", "as": 45, "home": "Detroit Lions", "hs": 24, "winner": "New England Patriots", "stadium": "Ford Field"}, {"season": "2010", "date": "11/25/2010", "away": "New Orleans Saints", "as": 30, "home": "Dallas Cowboys", "hs": 27, "winner": "New Orleans Saints", "stadium": "AT&T Stadium"}, {"season": "2011", "date": "11/24/2011", "away": "Green Bay Packers", "as": 27, "home": "Detroit Lions", "hs": 15, "winner": "Green Bay Packers", "stadium": "Ford Field"}, {"season": "2011", "date": "11/24/2011", "away": "Miami Dolphins", "as": 19, "home": "Dallas Cowboys", "hs": 20, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2011", "date": "11/24/2011", "away": "San Francisco 49ers", "as": 6, "home": "Baltimore Ravens", "hs": 16, "winner": "Baltimore Ravens", "stadium": ""}, {"season": "2012", "date": "11/22/2012", "away": "Houston Texans", "as": 34, "home": "Detroit Lions", "hs": 31, "winner": "Houston Texans", "stadium": "Ford Field"}, {"season": "2012", "date": "11/22/2012", "away": "New England Patriots", "as": 49, "home": "New York Jets", "hs": 19, "winner": "New England Patriots", "stadium": ""}, {"season": "2012", "date": "11/22/2012", "away": "Washington Redskins", "as": 38, "home": "Dallas Cowboys", "hs": 31, "winner": "Washington Redskins", "stadium": "AT&T Stadium"}, {"season": "2013", "date": "11/28/2013", "away": "Green Bay Packers", "as": 10, "home": "Detroit Lions", "hs": 40, "winner": "Detroit Lions", "stadium": "Ford Field"}, {"season": "2013", "date": "11/28/2013", "away": "Oakland Raiders", "as": 24, "home": "Dallas Cowboys", "hs": 31, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2013", "date": "11/28/2013", "away": "Pittsburgh Steelers", "as": 20, "home": "Baltimore Ravens", "hs": 22, "winner": "Baltimore Ravens", "stadium": ""}, {"season": "2014", "date": "11/27/2014", "away": "Chicago Bears", "as": 17, "home": "Detroit Lions", "hs": 34, "winner": "Detroit Lions", "stadium": "Ford Field"}, {"season": "2014", "date": "11/27/2014", "away": "Philadelphia Eagles", "as": 33, "home": "Dallas Cowboys", "hs": 10, "winner": "Philadelphia Eagles", "stadium": "AT&T Stadium"}, {"season": "2014", "date": "11/27/2014", "away": "Seattle Seahawks", "as": 19, "home": "San Francisco 49ers", "hs": 3, "winner": "Seattle Seahawks", "stadium": ""}, {"season": "2015", "date": "11/26/2015", "away": "Carolina Panthers", "as": 33, "home": "Dallas Cowboys", "hs": 14, "winner": "Carolina Panthers", "stadium": "AT&T Stadium"}, {"season": "2015", "date": "11/26/2015", "away": "Chicago Bears", "as": 17, "home": "Green Bay Packers", "hs": 13, "winner": "Chicago Bears", "stadium": ""}, {"season": "2015", "date": "11/26/2015", "away": "Philadelphia Eagles", "as": 14, "home": "Detroit Lions", "hs": 45, "winner": "Detroit Lions", "stadium": "Ford Field"}, {"season": "2016", "date": "11/24/2016", "away": "Minnesota Vikings", "as": 13, "home": "Detroit Lions", "hs": 16, "winner": "Detroit Lions", "stadium": "Ford Field"}, {"season": "2016", "date": "11/24/2016", "away": "Pittsburgh Steelers", "as": 28, "home": "Indianapolis Colts", "hs": 7, "winner": "Pittsburgh Steelers", "stadium": ""}, {"season": "2016", "date": "11/24/2016", "away": "Washington Redskins", "as": 26, "home": "Dallas Cowboys", "hs": 31, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2017", "date": "11/23/2017", "away": "Los Angeles Chargers", "as": 28, "home": "Dallas Cowboys", "hs": 6, "winner": "Los Angeles Chargers", "stadium": "AT&T Stadium"}, {"season": "2017", "date": "11/23/2017", "away": "Minnesota Vikings", "as": 30, "home": "Detroit Lions", "hs": 23, "winner": "Minnesota Vikings", "stadium": "Ford Field"}, {"season": "2017", "date": "11/23/2017", "away": "New York Giants", "as": 10, "home": "Washington Redskins", "hs": 20, "winner": "Washington Redskins", "stadium": ""}, {"season": "2018", "date": "11/22/2018", "away": "Atlanta Falcons", "as": 17, "home": "New Orleans Saints", "hs": 31, "winner": "New Orleans Saints", "stadium": ""}, {"season": "2018", "date": "11/22/2018", "away": "Chicago Bears", "as": 23, "home": "Detroit Lions", "hs": 16, "winner": "Chicago Bears", "stadium": "Ford Field"}, {"season": "2018", "date": "11/22/2018", "away": "Washington Redskins", "as": 23, "home": "Dallas Cowboys", "hs": 31, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2019", "date": "11/28/2019", "away": "Buffalo Bills", "as": 26, "home": "Dallas Cowboys", "hs": 15, "winner": "Buffalo Bills", "stadium": "AT&T Stadium"}, {"season": "2019", "date": "11/28/2019", "away": "Chicago Bears", "as": 24, "home": "Detroit Lions", "hs": 20, "winner": "Chicago Bears", "stadium": "Ford Field"}, {"season": "2019", "date": "11/28/2019", "away": "New Orleans Saints", "as": 26, "home": "Atlanta Falcons", "hs": 18, "winner": "New Orleans Saints", "stadium": ""}, {"season": "2020", "date": "11/26/2020", "away": "Houston Texans", "as": 41, "home": "Detroit Lions", "hs": 25, "winner": "Houston Texans", "stadium": "Ford Field"}, {"season": "2020", "date": "11/26/2020", "away": "Washington Football Team", "as": 41, "home": "Dallas Cowboys", "hs": 16, "winner": "Washington Football Team", "stadium": "AT&T Stadium"}, {"season": "2021", "date": "11/25/2021", "away": "Buffalo Bills", "as": 31, "home": "New Orleans Saints", "hs": 6, "winner": "Buffalo Bills", "stadium": ""}, {"season": "2021", "date": "11/25/2021", "away": "Chicago Bears", "as": 16, "home": "Detroit Lions", "hs": 14, "winner": "Chicago Bears", "stadium": "Ford Field"}, {"season": "2021", "date": "11/25/2021", "away": "Las Vegas Raiders", "as": 36, "home": "Dallas Cowboys", "hs": 33, "winner": "Las Vegas Raiders", "stadium": "AT&T Stadium"}, {"season": "2022", "date": "11/24/2022", "away": "Buffalo Bills", "as": 28, "home": "Detroit Lions", "hs": 25, "winner": "Buffalo Bills", "stadium": "Ford Field"}, {"season": "2022", "date": "11/24/2022", "away": "New England Patriots", "as": 26, "home": "Minnesota Vikings", "hs": 33, "winner": "Minnesota Vikings", "stadium": ""}, {"season": "2022", "date": "11/24/2022", "away": "New York Giants", "as": 20, "home": "Dallas Cowboys", "hs": 28, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2023", "date": "11/23/2023", "away": "Green Bay Packers", "as": 29, "home": "Detroit Lions", "hs": 22, "winner": "Green Bay Packers", "stadium": "Ford Field"}, {"season": "2023", "date": "11/23/2023", "away": "San Francisco 49ers", "as": 31, "home": "Seattle Seahawks", "hs": 13, "winner": "San Francisco 49ers", "stadium": ""}, {"season": "2023", "date": "11/23/2023", "away": "Washington Commanders", "as": 10, "home": "Dallas Cowboys", "hs": 45, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2024", "date": "11/28/2024", "away": "Chicago Bears", "as": 20, "home": "Detroit Lions", "hs": 23, "winner": "Detroit Lions", "stadium": "Ford Field"}, {"season": "2024", "date": "11/28/2024", "away": "Miami Dolphins", "as": 17, "home": "Green Bay Packers", "hs": 30, "winner": "Green Bay Packers", "stadium": ""}, {"season": "2024", "date": "11/28/2024", "away": "New York Giants", "as": 20, "home": "Dallas Cowboys", "hs": 27, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2025", "date": "11/27/2025", "away": "Cincinnati Bengals", "as": 32, "home": "Baltimore Ravens", "hs": 14, "winner": "Cincinnati Bengals", "stadium": ""}, {"season": "2025", "date": "11/27/2025", "away": "Green Bay Packers", "as": 31, "home": "Detroit Lions", "hs": 24, "winner": "Green Bay Packers", "stadium": "Ford Field"}, {"season": "2025", "date": "11/27/2025", "away": "Kansas City Chiefs", "as": 28, "home": "Dallas Cowboys", "hs": 31, "winner": "Dallas Cowboys", "stadium": "AT&T Stadium"}, {"season": "2026", "date": "11/26/2026", "away": "Chicago Bears", "as": null, "home": "Detroit Lions", "hs": null, "winner": "", "stadium": "Ford Field"}, {"season": "2026", "date": "11/26/2026", "away": "Kansas City Chiefs", "as": null, "home": "Buffalo Bills", "hs": null, "winner": "", "stadium": "Highmark Stadium"}, {"season": "2026", "date": "11/26/2026", "away": "Philadelphia Eagles", "as": null, "home": "Dallas Cowboys", "hs": null, "winner": "", "stadium": "AT&T Stadium"}];
+
+const NS = "http://www.w3.org/2000/svg", W = 1200, H = 533.33, U = 10, CX = W / 2, HALF = 50, ENDZ = 10;
+const COL = { home: "#ffd23f", away: "#ffffff", tie: "#9aa5b1" };
+const $ = id => document.getElementById(id);
+const svg = $("pitch"), tip = $("tip"), stage = $("stage");
+const el = (name, attrs = {}, parent = svg) => { const n = document.createElementNS(NS, name); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
+
+/* ---------------------------------------------------------------- pitch */
+function drawPitch() {
+  const root = el("g", { id: "rot" });
+  const g = el("g", { "aria-hidden": "true" }, root);
+  for (let i = 0, x = -HALF; x < HALF; x += 5, i++) el("rect", { x: CX + x * U, y: 0, width: 5 * U, height: H, fill: i % 2 ? "#2a7330" : "#2f7d32" }, g);
+  el("rect", { x: 0, y: 0, width: ENDZ * U, height: H, fill: "#1f3b73" }, g);
+  el("rect", { x: W - ENDZ * U, y: 0, width: ENDZ * U, height: H, fill: "#7a1f2b" }, g);
+  for (let x = -HALF; x <= HALF; x += 5) {
+    const wd = Math.abs(x) === HALF ? 5 : (x % 10 === 0 ? 3 : 1.6);
+    el("line", { x1: CX + x * U, x2: CX + x * U, y1: 0, y2: H, stroke: "#fff", "stroke-width": wd }, g);
+  }
+  for (let x = -HALF + 1; x < HALF; x++) {
+    if (x % 5 === 0) continue;
+    for (const y of [H / 2 - 117.9, H / 2 + 117.9]) el("line", { x1: CX + x * U, x2: CX + x * U, y1: y - 3.3, y2: y + 3.3, stroke: "#fff", "stroke-width": 1.1 }, g);
+    el("line", { x1: CX + x * U, x2: CX + x * U, y1: 4, y2: 11, stroke: "#fff", "stroke-width": 1.1 }, g);
+    el("line", { x1: CX + x * U, x2: CX + x * U, y1: H - 11, y2: H - 4, stroke: "#fff", "stroke-width": 1.1 }, g);
+  }
+  for (let x = -40; x <= 40; x += 10) {
+    const n = String(HALF - Math.abs(x));
+    const t1 = el("text", { x: CX + x * U, y: H - 120, "text-anchor": "middle", "font-size": 34, "font-weight": 700, fill: "rgba(255,255,255,.88)" }, g); t1.textContent = n;
+    const t2 = el("text", { x: CX + x * U, y: 120, "text-anchor": "middle", "font-size": 34, "font-weight": 700, fill: "rgba(255,255,255,.88)", transform: `rotate(180 ${CX + x * U} 120)` }, g); t2.textContent = n;
+    const m = el("text", { x: CX + x * U, y: H - 20, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#ffd23f" }, g); m.textContent = x === 0 ? "0" : String(Math.abs(x));
+  }
+  const zoneText = (x, rot, s) => { const t = el("text", { x, y: H / 2, "text-anchor": "middle", "dominant-baseline": "central", "font-size": 46, "font-weight": 800, "letter-spacing": 8, fill: "#fff", transform: `rotate(${rot} ${x} ${H / 2})` }, g); t.textContent = s; return t; };
+  zoneText(ENDZ * U / 2, -90, "AWAY"); homeZone = zoneText(W - ENDZ * U / 2, 90, "HOME");
+  const cap = (x, s, w) => {
+    el("rect", { x: x - w / 2, y: H - 68, width: w, height: 22, rx: 8, fill: "#0b1220", opacity: .5 }, g);
+    const t = el("text", { x, y: H - 57, "text-anchor": "middle", "dominant-baseline": "central", "font-size": 13, "font-weight": 700, fill: "#fff" }, g); t.textContent = s;
+  };
+  cap(CX - 250, "← AWAY TEAM WINS", 190); cap(CX, "MARGIN OF VICTORY (POINTS)", 230); cap(CX + 250, "HOME TEAM WINS →", 190);
+  el("g", { id: "dots" }, root);
+}
+
+/* ---------------------------------------------------------------- responsive: portrait pitch on narrow screens */
+let portrait = false, homeZone = null;
+function fit() {
+  const w = stage.clientWidth || window.innerWidth, p = w < 640;
+  portrait = p;
+  svg.setAttribute("viewBox", p ? `0 0 ${H} ${W}` : `0 0 ${W} ${H}`);                       /* narrow: stand the pitch upright, away end at the top, home at the bottom */
+  $("rot").setAttribute("transform", p ? `translate(${H} 0) rotate(90)` : "");
+  if (homeZone) { const x = W - ENDZ * U / 2; homeZone.setAttribute("transform", `rotate(${p ? -90 : 90} ${x} ${H / 2})`); }   /* keep HOME reading the right way up */
+  stage.classList.toggle("portrait", p);
+  const scale = (w - 16) / (p ? H : W);
+  stage.classList.toggle("nonum", R * scale < 6.5);                                           /* hide margin numbers when the dots are too small to read them */
+}
+if (window.ResizeObserver) new ResizeObserver(fit).observe(stage); else window.addEventListener("resize", fit);
+
+/* ---------------------------------------------------------------- data */
+function parseCSV(text) {
+  text = text.replace(/^﻿/, "");
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); cell = ""; if (row.some(v => v !== "")) rows.push(row); row = []; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); if (row.some(v => v !== "")) rows.push(row); }
+  return rows;
+}
+function parseDate(s) {
+  s = String(s || "").trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return { y: +m[1], mo: +m[2], d: +m[3] };
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return { y: +m[3], mo: +m[1], d: +m[2] };      /* month first, as in the US-locale workbook */
+  const t = new Date(s); return isNaN(t) ? null : { y: t.getFullYear(), mo: t.getMonth() + 1, d: t.getDate() };
+}
+function fromCSV(text) {
+  const rows = parseCSV(text); if (rows.length < 2) throw new Error("The file has no data rows.");
+  const head = rows[0].map(h => h.trim().toLowerCase()), need = ["date", "away_team", "away_score", "home_team", "home_score", "winner", "stadium"];
+  const miss = need.filter(k => !head.includes(k)); if (miss.length) throw new Error("Missing columns: " + miss.join(", "));
+  const ix = k => head.indexOf(k);
+  const num = v => (v === undefined || String(v).trim() === "") ? null : +v;                  /* a blank score is no score, not 0 */
+  return rows.slice(1).map(r => ({ season: head.includes("season") ? r[ix("season")] : "", date: r[ix("date")], away: r[ix("away_team")], as: num(r[ix("away_score")]), home: r[ix("home_team")], hs: num(r[ix("home_score")]), winner: r[ix("winner")], stadium: r[ix("stadium")] }));
+}
+function prepare(raw) {
+  return raw.filter(g => Number.isFinite(g.as) && Number.isFinite(g.hs)).map((g, i) => {
+    const d = parseDate(g.date), margin = g.hs - g.as;
+    const year = (g.season && /^\d{4}$/.test(String(g.season).trim())) ? +g.season : (d ? d.y : null);
+    const side = margin === 0 ? "tie" : (margin > 0 ? "home" : "away");
+    return { id: i, away: g.away, home: g.home, as: g.as, hs: g.hs, margin, side, stadium: g.stadium, winner: g.winner, year, decade: year ? Math.floor(year / 10) * 10 : null,
+             date: d ? `${String(d.d).padStart(2, "0")}-${String(d.mo).padStart(2, "0")}-${d.y}` : "" };
+  });
+}
+
+/* ---------------------------------------------------------------- beeswarm */
+function swarm(pts, r) {
+  const placed = [], d = 2 * r + 0.8;
+  pts.slice().sort((a, b) => a.x - b.x || a.id - b.id).forEach(p => {
+    const c = [0];
+    placed.forEach(q => { const dx = p.x - q.x; if (Math.abs(dx) < d) { const dy = Math.sqrt(d * d - dx * dx); c.push(q.y + dy, q.y - dy); } });
+    c.sort((a, b) => Math.abs(a) - Math.abs(b));
+    p.y = c.find(y => placed.every(q => (p.x - q.x) ** 2 + (y - q.y) ** 2 >= d * d - 1e-6));
+    placed.push(p);
+  });
+}
+
+/* ---------------------------------------------------------------- app */
+let games = [], decade = "all", R = 9, through = Infinity, timer = null;
+const dotEls = new Map();
+
+function load(raw, demo) {
+  games = prepare(raw);
+  const skipped = raw.length - games.length;
+  $("skipNote").textContent = skipped ? `${skipped} game${skipped > 1 ? "s" : ""} in the data ${skipped > 1 ? "have" : "has"} no score yet and ${skipped > 1 ? "are" : "is"} not shown.` : "";
+  $("demoBanner").style.display = demo ? "block" : "none";
+  $("empty").style.display = games.length ? "none" : "block";
+  const years = games.map(g => g.year).filter(Boolean), dots = $("dots");
+  while (dots.firstChild) dots.removeChild(dots.firstChild); dotEls.clear();
+  $("sub").textContent = games.length ? `${games.length} Thanksgiving games${years.length ? ", " + Math.min(...years) + " to " + Math.max(...years) : ""}: the further a dot is from the 50-yard line, the bigger the winning margin.` : $("sub").textContent;
+  /* dot size: as large as fits the pitch for the full set */
+  R = 9; const all = games.map(g => ({ id: g.id, x: Math.max(-59, Math.min(59, g.margin)) * U, y: 0 }));
+  while (R > 4) { swarm(all, R); if (Math.max(0, ...all.map(p => Math.abs(p.y))) + R < H / 2 - 12) break; R -= 0.5; }
+  games.forEach((g, i) => { g.px = all[i].x; g.py = all[i].y; });                    /* one fixed layout: dots never move, they only appear and disappear */
+  stop();
+  const ys = games.map(g => g.year).filter(Boolean), yMin = ys.length ? Math.min(...ys) : 0, yMax = ys.length ? Math.max(...ys) : 0;
+  const slider = $("year"); slider.min = yMin; slider.max = yMax; slider.value = yMax; through = yMax || Infinity; slider.disabled = !ys.length; $("play").disabled = !ys.length;
+  buildGoal(Math.ceil(Math.max(games.filter(g => g.side === "home").length, games.filter(g => g.side === "away").length, 1) / 10) * 10);
+  games.forEach(g => {
+    const n = el("g", { class: "dot", tabindex: 0, role: "img", "aria-label": label(g) }, dots);
+    el("circle", { r: R, fill: COL[g.side] }, n);
+    if (R >= 7.5) { const t = el("text", {}, n); t.textContent = Math.abs(g.margin); t.style.fontSize = Math.min(11, R * 1.05) + "px"; }
+    n.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") showTip(g, e); }); n.addEventListener("pointermove", e => { if (e.pointerType !== "touch") moveTip(e); });
+    n.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") hideTip(); });
+    n.addEventListener("click", e => { if (e.pointerType === "touch" || e.pointerType === "pen") { e.stopPropagation(); showTip(g, e); } });   /* touch: tap a dot to read it, tap elsewhere to close */
+    n.addEventListener("focus", () => showTip(g, null, n)); n.addEventListener("blur", hideTip);
+    dotEls.set(g.id, n);
+    n.style.transform = `translate(${CX + g.px}px, ${H / 2 + g.py}px)`;
+  });
+  buildChips(); fit(); render();
+}
+function label(g) {
+  const w = g.side === "tie" ? "tied" : (g.side === "home" ? `home team won by ${g.margin}` : `away team won by ${-g.margin}`);
+  return `${g.away} at ${g.home}, ${g.date}: ${g.as} to ${g.hs}, ${w}`;
+}
+function buildChips() {
+  const box = $("chips"); box.querySelectorAll("button").forEach(b => b.remove());
+  const ds = [...new Set(games.map(g => g.decade).filter(d => d !== null))].sort((a, b) => a - b);
+  const add = (v, t) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = t; b.setAttribute("aria-pressed", String(String(v) === String(decade)));
+    b.onclick = () => { decade = v; box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); render(); }; box.appendChild(b); };
+  decade = "all"; add("all", "All"); ds.forEach(d => add(d, d + "s"));
+}
+function render() {
+  const keep = new Set(games.filter(g => (decade === "all" || g.decade === decade) && (g.year === null || g.year <= through)).map(g => g.id));
+  games.forEach(g => {
+    const n = dotEls.get(g.id);
+    if (keep.has(g.id)) { n.classList.remove("off"); n.setAttribute("tabindex", 0); }
+    else { n.classList.add("off"); n.setAttribute("tabindex", -1); }
+  });
+  const shown = games.filter(g => keep.has(g.id)), h = shown.filter(g => g.side === "home").length, a = shown.filter(g => g.side === "away").length, t = shown.filter(g => g.side === "tie").length;
+  $("nHome").textContent = h; $("nAway").textContent = a; $("nTie").textContent = t;
+  updateGoal(h, a, t);
+  const sl = $("year"); $("yearLab").textContent = sl.disabled ? "" : (+sl.value >= +sl.max ? `Through ${sl.max}` : `Through ${sl.value}`);
+}
+
+/* ---------------------------------------------------------------- goalposts totaliser */
+const goal = $("goal"), G = {}; let cap = 10;
+function buildGoal(c) {
+  cap = c; while (goal.firstChild) goal.removeChild(goal.firstChild);
+  const TOP = 46.5, BOT = 177.5, LX = 60, RX = 240;
+  el("rect", { x: 0, y: 272, width: 300, height: 28, fill: "#2a7330" }, goal);
+  const tube = (cx, col, key) => {
+    el("rect", { x: cx - 9, y: 44, width: 18, height: 136, rx: 9, fill: "#0b1220", stroke: "#ffd23f", "stroke-width": 2.5 }, goal);
+    G[key] = el("rect", { class: "fill", x: cx - 6.5, y: TOP, width: 13, height: BOT - TOP, rx: 6, fill: col }, goal);
+  };
+  tube(LX, COL.away, "away"); tube(RX, COL.home, "home");
+  el("rect", { x: 143, y: 188, width: 14, height: 84, rx: 3, fill: "#0b1220", stroke: "#ffd23f", "stroke-width": 2.5 }, goal);
+  G.tie = el("rect", { class: "fill", x: 145.5, y: 191, width: 9, height: 78, rx: 3, fill: COL.tie }, goal);
+  el("rect", { x: 51, y: 180, width: 198, height: 10, rx: 3, fill: "#ffd23f", stroke: "#0b1220", "stroke-width": 1.5 }, goal);
+  for (let v = 20; v <= cap; v += 20) {                                             /* scale on the inner faces of the uprights */
+    const y = BOT - (v / cap) * (BOT - TOP);
+    el("line", { x1: LX + 9, x2: LX + 15, y1: y, y2: y, stroke: "#9fb2e3", "stroke-width": 1.2 }, goal);
+    el("line", { x1: RX - 15, x2: RX - 9, y1: y, y2: y, stroke: "#9fb2e3", "stroke-width": 1.2 }, goal);
+    const t = el("text", { x: LX + 19, y: y + 3, "font-size": 9, fill: "#9fb2e3" }, goal); t.textContent = v;
+  }
+  const txt = (x, y, size, fill, anchor, key, extra = {}) => { G[key] = el("text", Object.assign({ x, y, "font-size": size, "font-weight": 700, fill, "text-anchor": anchor }, extra), goal); return G[key]; };
+  txt(LX, 34, 28, COL.away, "middle", "nA", { "font-family": "Consolas, monospace" }); txt(RX, 34, 28, COL.home, "middle", "nH", { "font-family": "Consolas, monospace" });
+  txt(LX, 208, 10, "#9fb2e3", "middle", "lA", { "letter-spacing": 1.5 }).textContent = "AWAY WINS";
+  txt(RX, 208, 10, "#9fb2e3", "middle", "lH", { "letter-spacing": 1.5 }).textContent = "HOME WINS";
+  txt(150, 112, 14, "#ffd23f", "middle", "lead", { "letter-spacing": 1 });
+  txt(150, 291, 11, "#ffffff", "middle", "nT", { "letter-spacing": 1 });
+  updateGoal(0, 0, 0);
+}
+function updateGoal(h, a, t) {
+  if (!G.home) return;
+  G.home.style.transform = `scaleY(${Math.min(1, h / cap)})`; G.away.style.transform = `scaleY(${Math.min(1, a / cap)})`; G.tie.style.transform = `scaleY(${Math.min(1, t / cap)})`;
+  G.nH.textContent = h; G.nA.textContent = a; G.nT.textContent = "TIES " + t;
+  G.lead.textContent = h + a + t === 0 ? "KICK-OFF" : (h > a ? `HOME +${h - a}` : (a > h ? `AWAY +${a - h}` : "LEVEL"));
+  G.lead.setAttribute("fill", h > a ? COL.home : (a > h ? COL.away : COL.tie));
+  goal.setAttribute("aria-label", `Running tally: home wins ${h}, away wins ${a}, ties ${t}`);
+}
+
+/* ---------------------------------------------------------------- play the seasons */
+function stop() { if (timer) { clearInterval(timer); timer = null; } $("play").innerHTML = "&#9654; Play seasons"; }
+$("year").addEventListener("input", e => { stop(); through = +e.target.value; render(); });
+$("play").addEventListener("click", () => {
+  if (timer) { stop(); return; }
+  const sl = $("year"); if (+sl.value >= +sl.max) { sl.value = sl.min; through = +sl.min; render(); }
+  $("play").innerHTML = "&#10074;&#10074; Pause";
+  timer = setInterval(() => { if (+sl.value >= +sl.max) { stop(); return; } sl.value = +sl.value + 1; through = +sl.value; render(); }, 220);
+});
+
+/* ---------------------------------------------------------------- tooltip */
+function showTip(g, e, node) {
+  const w = g.side === "tie" ? "Tie" : (g.side === "home" ? `Home team won by ${g.margin}` : `Away team won by ${-g.margin}`);
+  tip.innerHTML = `<b>${esc(g.away)}</b> at <b>${esc(g.home)}</b><br>${g.as} to ${g.hs}: ${w}<br>${esc(g.date)}${g.stadium ? " &middot; " + esc(g.stadium) : ""}`;
+  tip.classList.add("show");
+  if (e) moveTip(e); else { const r = node.getBoundingClientRect(), s = stage.getBoundingClientRect(); place(r.left - s.left + r.width, r.top - s.top); }
+}
+function moveTip(e) { const s = stage.getBoundingClientRect(), t = e.pointerType === "touch" || e.pointerType === "pen"; place(e.clientX - s.left + 14, t ? Math.max(4, e.clientY - s.top - tip.offsetHeight - 22) : e.clientY - s.top + 14); }
+document.addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest(".dot")) hideTip(); });
+function place(x, y) { const s = stage.getBoundingClientRect(); tip.style.left = Math.max(4, Math.min(x, s.width - tip.offsetWidth - 6)) + "px"; tip.style.top = Math.min(y, s.height - tip.offsetHeight - 6) + "px"; }
+function hideTip() { tip.classList.remove("show"); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------------------------------------------------------------- loading */
+function demoData() {
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, out = [];
+  for (let i = 0; i < 120; i++) {
+    const a = Math.round(rnd() * 28 + 3), h = Math.round(rnd() * 30 + 3), yr = 1990 + Math.floor(i / 3.4);
+    out.push({ season: String(yr), date: `${yr}-11-${String(22 + (i % 7)).padStart(2, "0")}`, away: "Away team " + String.fromCharCode(65 + i % 12), as: a, home: "Home team " + String.fromCharCode(65 + i % 3), hs: h, winner: "", stadium: "Demo stadium" });
+  }
+  return out;
+}
+function status(msg, bad) { const s = $("status"); s.textContent = msg; s.style.color = bad ? "#ff9da7" : ""; }
+function readFile(f) {
+  const r = new FileReader();
+  r.onload = () => { try { load(fromCSV(r.result), false); status(`${games.length} games loaded from ${f.name}.`); } catch (err) { status(err.message, true); } };
+  r.readAsText(f);
+}
+$("file").addEventListener("change", e => e.target.files[0] && readFile(e.target.files[0]));
+$("demoBtn").addEventListener("click", () => { load(demoData(), true); status("Showing synthetic demo data."); });
+["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.add("dragging"); }));
+["dragleave", "drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.remove("dragging"); if (t === "drop" && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); }));
+
+drawPitch();
+if (EMBEDDED && EMBEDDED.length) load(EMBEDDED, false);
+else if (location.hash.startsWith("#demo")) { load(demoData(), true); }
+else { $("empty").style.display = "block"; }
+const jump = location.hash.match(/through=(\d{4})/);                                      /* e.g. page.html#through=1975 opens the tally at that year */
+if (jump && !$("year").disabled) { $("year").value = Math.max(+$("year").min, Math.min(+$("year").max, +jump[1])); through = +$("year").value; render(); }
+</script>
+</body>
+</html>
