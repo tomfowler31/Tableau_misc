@@ -12,7 +12,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 28px; }
+  .wrap { max-width: 1152px; margin: 0 auto; padding: 20px 16px 28px; }
   h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.6rem); letter-spacing: .01em; }
   .sub { margin: 6px 0 16px; color: var(--muted); font-size: clamp(.9rem, 1.8vw, 1.05rem); }
   .board { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; margin-bottom: 14px; }
@@ -39,7 +39,7 @@
   .tip { position: absolute; pointer-events: none; background: #0b1220; border: 1px solid #5b74b8; border-radius: 8px; padding: 8px 10px; font-size: .85rem; line-height: 1.35;
          max-width: 260px; box-shadow: 0 6px 18px rgba(0,0,0,.45); opacity: 0; transition: opacity .12s; z-index: 5; }
   .tip.show { opacity: 1; } .tip b { color: var(--gold); }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 12px 4px 0; color: var(--muted); font-size: .9rem; align-items: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 4px 0; color: var(--muted); font-size: .9rem; align-items: center; }
   .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #0b1220; vertical-align: -2px; margin-right: 6px; }
   .note { color: var(--muted); font-size: .82rem; margin-top: 12px; line-height: 1.5; }
   .loader { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); font-size: .85rem; }
@@ -48,7 +48,8 @@
   .banner { background: #3a2a00; border: 1px solid #a37a00; color: #ffe08a; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: .9rem; display: none; }
   .empty { text-align: center; padding: 38px 12px; color: var(--muted); display: none; }
   .dragging .stage { outline: 3px dashed var(--gold); }
-  .top { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; margin-bottom: 12px; }
+  .top { display: grid; grid-template-columns: 1fr 270px; grid-template-areas: "head goal" "main goal"; gap: 0 14px; align-items: start; margin-bottom: 12px; }
+  .head { grid-area: head; } .main { grid-area: main; } .goal { grid-area: goal; }
   .top .board { margin-bottom: 12px; }
   .goal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 8px; margin: 0; }
   .goal figcaption { color: var(--muted); font-size: .75rem; letter-spacing: .1em; text-align: center; padding: 2px 0 4px; }
@@ -57,9 +58,9 @@
   .timeline { display: flex; gap: 10px; align-items: center; margin: 0 0 4px; flex-wrap: wrap; }
   .timeline input[type=range] { flex: 1; min-width: 160px; accent-color: var(--gold); height: 28px; }
   .timeline .yr { font-family: Consolas, "Courier New", monospace; font-weight: 700; min-width: 11ch; color: var(--gold); }
-  @media (max-width: 860px) { .top { grid-template-columns: 1fr; } .goal { max-width: 340px; margin: 0 auto; } }
+  @media (max-width: 860px) { .top { grid-template-columns: 1fr; grid-template-areas: "head" "goal" "main"; } .goal { max-width: 306px; width: 100%; margin: 0 auto 14px; } }
   @media (max-width: 640px) { .board { grid-template-columns: 1fr 1fr; } .mid { grid-column: 1 / -1; order: 3; } }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; font-size: 90%; }
   .wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
   .stage svg { touch-action: manipulation; }
   .nonum .dot text { display: none; }
@@ -74,18 +75,20 @@
   }
   @media (pointer: coarse) { button.chip { min-height: 44px; padding: 8px 16px; } .timeline input[type=range] { height: 40px; } }
   @media (max-height: 480px) and (orientation: landscape) { .wrap { padding-top: 8px; } h1 { font-size: 1.4rem; } .sub { margin-bottom: 8px; } }
-  @media (min-width: 1500px) { .wrap { max-width: 1480px; } }
+  @media (min-width: 1500px) { .wrap { max-width: 1332px; } }
   @media (prefers-reduced-motion: reduce) { .dot, .fill { transition: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>NFL Thanksgiving - a Home from Home?</h1>
-  <p class="sub" id="sub">Every NFL Thanksgiving game on the pitch: the further a dot is from the 50-yard line, the bigger the winning margin.</p>
-  <div class="banner" id="demoBanner" role="status">Demo data: synthetic placeholder games, not real results. Load the real CSV below.</div>
+  <div class="banner" id="demoBanner" role="status">Demo data: synthetic placeholder games, not real results.</div>
 
   <div class="top">
-    <div>
+    <div class="head">
+      <h1>NFL Thanksgiving - a Home from Home?</h1>
+      <p class="sub" id="sub">Every NFL Thanksgiving game on the pitch: the further a dot is from the 50-yard line, the bigger the winning margin.</p>
+    </div>
+    <div class="main">
       <div class="board">
         <div class="team away"><span class="name">AWAY WINS</span><span class="num" id="nAway">0</span></div>
         <div class="mid"><div class="lab">TIES</div><div class="num" id="nTie">0</div></div>
@@ -109,24 +112,18 @@
       <title id="pitchTitle">Football pitch showing each Thanksgiving game as a dot</title>
       <desc id="pitchDesc">Each dot is one game. Dots right of the 50-yard line are home wins, left are away wins. One yard equals one point of winning margin.</desc>
     </svg>
-    <div class="empty" id="empty">No games loaded yet. Drop the CSV onto this page, or use the button below.</div>
+    <div class="empty" id="empty">No game data is embedded in this page.</div>
     <div class="tip" id="tip" role="tooltip"></div>
   </div>
 
-  <div class="legend">
-    <span><i style="background:var(--gold)"></i>Home team won</span>
-    <span><i style="background:var(--away)"></i>Away team won</span>
-    <span><i style="background:var(--tie)"></i>Tie</span>
-    <span>Number in the dot: points of margin</span>
-  </div>
+    <div class="legend">
+      <span><i style="background:var(--gold)"></i>Home team won</span>
+      <span><i style="background:var(--away)"></i>Away team won</span>
+      <span><i style="background:var(--tie)"></i>Tie</span>
+      <span>Number in the dot: points of margin</span>
+    </div>
 
   <p class="note" id="skipNote" style="margin-top:8px"></p>
-
-  <div class="loader">
-    <label class="file"><input type="file" id="file" accept=".csv,text/csv">Load a CSV of games</label>
-    <button class="chip" id="demoBtn" type="button">Show demo data</button>
-    <span id="status"></span>
-  </div>
 
   <p class="note">One point of margin is one yard from the 50-yard line (a tie sits on it). Right of the 50 is the home team, left is the away team. Dots are spread up and down only so they do not overlap, so height means nothing.
     Margin is home score minus away score. Dates are shown day-month-year. Unofficial fan project; game results from the SIS Thanksgiving games data supplied with the Shorts in Sports challenge.</p>
@@ -368,16 +365,6 @@ function demoData() {
   }
   return out;
 }
-function status(msg, bad) { const s = $("status"); s.textContent = msg; s.style.color = bad ? "#ff9da7" : ""; }
-function readFile(f) {
-  const r = new FileReader();
-  r.onload = () => { try { load(fromCSV(r.result), false); status(`${games.length} games loaded from ${f.name}.`); } catch (err) { status(err.message, true); } };
-  r.readAsText(f);
-}
-$("file").addEventListener("change", e => e.target.files[0] && readFile(e.target.files[0]));
-$("demoBtn").addEventListener("click", () => { load(demoData(), true); status("Showing synthetic demo data."); });
-["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.add("dragging"); }));
-["dragleave", "drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.remove("dragging"); if (t === "drop" && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); }));
 
 drawPitch();
 if (EMBEDDED && EMBEDDED.length) load(EMBEDDED, false);
