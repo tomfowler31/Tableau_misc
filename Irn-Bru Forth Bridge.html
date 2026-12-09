@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Irn-Bru Forth Bridge</title>
+<style>
+:root {
+  --bg: #0a0f1f;
+  --panel: #121a33;
+  --panel-2: #172145;
+  --line: #2a3a6b;
+  --orange: #ff6a13;
+  --amber: #ffa347;
+  --blue: #3b6fe0;
+  --text: #f2f4f8;
+  --muted: #a3afcf;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+#app { padding: 16px 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+.error { color: #ffb4a8; }
+
+.hero { margin: 0; font-size: clamp(1.25rem, 2.6vw, 2rem); line-height: 1.2; font-weight: 800; color: var(--orange); }
+.sub { margin: 4px 0 12px; color: var(--muted); font-size: 0.95rem; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 14px; }
+.ctl-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.btn, .seg-btn {
+  font: inherit; font-size: 0.9rem; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer;
+}
+.btn:hover, .seg-btn:hover { border-color: var(--amber); }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #1a0a00; font-weight: 700; min-width: 84px; }
+.btn:focus-visible, .seg-btn:focus-visible, .scrub:focus-visible, .fact:focus-visible, .card:focus-visible, .bridge-svg rect:focus-visible {
+  outline: 2px solid var(--amber); outline-offset: 2px;
+}
+
+.seg { display: inline-flex; }
+.seg-btn { border-radius: 0; padding: 7px 12px; }
+.seg-btn:first-child { border-radius: 8px 0 0 8px; }
+.seg-btn:last-child { border-radius: 0 8px 8px 0; }
+.seg-btn + .seg-btn { border-left: 0; }
+.seg-btn[aria-pressed='true'] { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+
+.scrub { flex: 1 1 200px; min-width: 160px; accent-color: var(--orange); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.side { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; }
+@media (max-width: 760px) { .side { grid-template-columns: minmax(0, 1fr); } }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.bridge-card { padding: 8px; }
+.side { display: grid; gap: 14px; }
+
+.bridge-svg { width: 100%; height: auto; display: block; cursor: pointer; }
+.bridge-svg .dim { stroke: #2f4590; stroke-width: 2; }
+.bridge-svg .lit { stroke: var(--orange); stroke-width: 3.2; stroke-dasharray: 6 1.6; filter: drop-shadow(0 0 3px rgba(255, 106, 19, 0.7)); }
+.svg-note { fill: var(--muted); font-size: 12px; }
+
+.eyebrow { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; }
+.eyebrow.small { margin-top: 10px; }
+.count-num { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; color: var(--orange); font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; word-break: break-all; }
+.count-pct { font-size: 1rem; font-weight: 600; }
+.count-steel { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+
+.callout-list { margin: 8px 0 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.callout-list li { background: var(--panel-2); border-left: 4px solid var(--orange); border-radius: 6px; padding: 8px 10px; font-size: 0.95rem; line-height: 1.3; }
+.callout-list li:nth-child(2) { border-left-color: var(--amber); }
+.callout-list li:nth-child(3) { border-left-color: var(--blue); }
+.callout-list.pulse li { animation: pop 0.5s ease-out; }
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .callout-list.pulse li { animation: none; } }
+.log-row { color: var(--muted); font-size: 0.82rem; margin-top: 5px; line-height: 1.3; }
+.log-row strong { color: var(--text); }
+
+.facts { margin-top: 18px; }
+.facts h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--amber); }
+.facts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: help; }
+.fact:hover { border-color: var(--amber); }
+.fact-value { font-size: 1.25rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.fact-label { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+
+.foot { margin-top: 18px; color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+.foot p { margin: 4px 0; }
+
+.tip {
+  position: fixed; z-index: 1000; max-width: 320px; pointer-events: none;
+  background: #05080f; color: var(--text); border: 1px solid var(--amber); border-radius: 8px;
+  padding: 8px 10px; font-size: 0.82rem; line-height: 1.35; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.tip-title { font-weight: 700; color: var(--amber); margin-bottom: 3px; }
+.tip-line { margin-top: 2px; }
+
+.steel-rows { display: grid; gap: 8px; }
+.steel-row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) minmax(190px, 280px); gap: 12px; align-items: center; cursor: help; }
+.steel-name { font-size: 0.88rem; }
+.steel-track { background: var(--panel-2); border-radius: 6px; height: 14px; overflow: hidden; }
+.steel-fill { background: var(--orange); height: 100%; border-radius: 6px; }
+.steel-val { color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .steel-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.fact.unverified { border-style: dashed; }
+
+/* Bridge as the hero asset */
+.bridge-card { padding: 14px 14px 16px; border-color: var(--orange); box-shadow: 0 0 36px rgba(255, 106, 19, 0.2); background: linear-gradient(180deg, #151f3f 0%, var(--panel) 100%); }
+.bridge-card .controls { margin: 14px 4px 0; }
+.bridge-svg { filter: drop-shadow(0 0 10px rgba(255, 106, 19, 0.15)); }
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Standalone build: the same app code as the Tableau data app, fed by the embedded data snapshot
+// below instead of a live Tableau datasource. Snapshot packaged 09-12-2026.
+window.tableau = { extensions: {
+  initializeAsync: function () { return Promise.resolve(); },
+  workbook: { getAllDataSourcesAsync: function () {
+    return Promise.resolve([{ name: 'Irn-Bru Forth Bridge Data', id: 'embedded',
+      queryAsync: function () { return Promise.resolve({ data: EMBEDDED_ROWS }); } }]);
+  } } } };
+var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in the bridge", "Value": 53000.0, "Unit": "tonnes", "Detail": "Network Rail gives 53,000 tonnes. Other sources range from about 50,000 to 54,000 tonnes (for example about 54,160 in a Canmore record), so treat this as indicative.", "Source": "Checked 09-12-2026: Network Rail (53,000 t); other sources differ", "Sort": 1}, {"Kind": "param", "Key": "steel_density_kgm3", "Label": "Density of steel", "Value": 7850.0, "Unit": "kg/m3", "Detail": "Typical structural steel density used to convert tonnes to volume.", "Source": "Unverified: standard engineering reference value", "Sort": 2}, {"Kind": "param", "Key": "can_height_mm", "Label": "Can height", "Value": 115.2, "Unit": "mm", "Detail": "Standard 330 ml can height from a can maker's specification. An Irn-Bru specific can specification was not found.", "Source": "Checked 09-12-2026: Crown Cork standard 330 ml can; Irn-Bru specific not verified", "Sort": 3}, {"Kind": "param", "Key": "can_diameter_mm", "Label": "Can diameter", "Value": 66.0, "Unit": "mm", "Detail": "Standard 330 ml can diameter from a can maker's specification. An Irn-Bru specific can specification was not found.", "Source": "Checked 09-12-2026: Crown Cork standard 330 ml can; Irn-Bru specific not verified", "Sort": 4}, {"Kind": "param", "Key": "can_volume_ml", "Label": "Can volume", "Value": 330.0, "Unit": "ml", "Detail": "Liquid content of one can. Used for the Olympic pool comparison.", "Source": "Product format", "Sort": 6}, {"Kind": "param", "Key": "pack_efficiency", "Label": "Packing efficiency", "Value": 0.907, "Unit": "ratio", "Detail": "Best-case hexagonal packing of cylinders (pi divided by 2 root 3). Real stacking would be less efficient so the can count is a lower bound.", "Source": "Geometry (mathematical result)", "Sort": 7}, {"Kind": "param", "Key": "bridge_length_m", "Label": "Bridge length", "Value": 2467.0, "Unit": "m", "Detail": "Length used for the single line of cans comparison. Another record gives about 2528 m.", "Source": "Checked 09-12-2026: Network Rail (2,467 m); Canmore differs", "Sort": 8}, {"Kind": "fact", "Key": "opened", "Label": "Opened", "Value": 1890.0, "Unit": "year", "Detail": "Opened on 4 March 1890 by the Prince of Wales, later King Edward VII.", "Source": "Checked 09-12-2026: Network Rail, National Library of Scotland", "Sort": 1}, {"Kind": "fact", "Key": "length", "Label": "Total length", "Value": 2467.0, "Unit": "m", "Detail": "Overall length including approach viaducts. Another record gives about 2,528 m, depending on how it is measured.", "Source": "Checked 09-12-2026: Network Rail; Canmore differs", "Sort": 2}, {"Kind": "fact", "Key": "main_spans", "Label": "Main spans", "Value": 521.0, "Unit": "m", "Detail": "Two main spans of about 521 m each, made of two cantilever arms and a suspended span. Sources give 518 to 521 m.", "Source": "Checked 09-12-2026: Structurae, Network Rail; sources differ", "Sort": 3}, {"Kind": "fact", "Key": "height", "Label": "Height above high water", "Value": 110.0, "Unit": "m", "Detail": "The tops of the three cantilever towers rise about 110 m (361 ft) above high water.", "Source": "Checked 09-12-2026: Network Rail", "Sort": 4}, {"Kind": "fact", "Key": "steel", "Label": "Steel used", "Value": 53000.0, "Unit": "tonnes", "Detail": "Network Rail gives 53,000 tonnes. Other sources range from about 50,000 to 54,000 tonnes. This is the figure the can count is built from.", "Source": "Checked 09-12-2026: Network Rail; other sources differ", "Sort": 5}, {"Kind": "fact", "Key": "rivets", "Label": "Rivets", "Value": 6500000.0, "Unit": "rivets", "Detail": "About 6.5 million rivets, consistent across sources. One visitor guide gives about 6 million.", "Source": "Checked 09-12-2026: Network Rail, UNESCO UK, Historic Environment Scotland", "Sort": 6}, {"Kind": "fact", "Key": "cantilevers", "Label": "Cantilevers", "Value": 3.0, "Unit": "towers", "Detail": "Three double cantilevers: Queensferry in the south, Inchgarvie in the middle (built on Inchgarvie island) and Fife in the north.", "Source": "Checked 09-12-2026: Network Rail, Canmore", "Sort": 7}, {"Kind": "fact", "Key": "unesco", "Label": "World Heritage Site", "Value": 2015.0, "Unit": "year", "Detail": "Inscribed as a UNESCO World Heritage Site on 5 July 2015.", "Source": "Checked 09-12-2026: Historic Environment Scotland", "Sort": 8}, {"Kind": "fact", "Key": "designers", "Label": "Designed by", "Value": 2.0, "Unit": "engineers", "Detail": "Designed by Sir Benjamin Baker working with Sir John Fowler. A consortium including William Arrol of Glasgow built it.", "Source": "Checked 09-12-2026: Network Rail, Historic Environment Scotland", "Sort": 9}, {"Kind": "equiv", "Key": "pool", "Label": "Olympic swimming pool", "Value": 2500000.0, "Unit": "litres", "Detail": "An Olympic pool is a minimum of 50 m x 25 m x 2 m, which is 2,500 cubic metres or 2.5 million litres. Real pools vary.", "Source": "Unverified: standard minimum pool dimensions", "Sort": 1}, {"Kind": "equiv", "Key": "everest", "Label": "Mount Everest", "Value": 8848.86, "Unit": "m", "Detail": "Official height announced jointly by China and Nepal in December 2020. Some outlets round it to 8,849 m.", "Source": "Checked 09-12-2026: China and Nepal joint survey (2020)", "Sort": 2}, {"Kind": "equiv", "Key": "scotland", "Label": "People in Scotland", "Value": 5436600.0, "Unit": "people", "Detail": "Scotland's population on Census Day, 20 March 2022, as a rounded estimate.", "Source": "Checked 09-12-2026: National Records of Scotland census 2022", "Sort": 3}, {"Kind": "equiv", "Key": "london", "Label": "Edinburgh to London", "Value": 650000.0, "Unit": "m", "Detail": "Road distance of roughly 650 km. Estimates range from about 595 to 715 km depending on route and end points.", "Source": "Checked 09-12-2026: distancefrom.co, Kimkim, VisitScotland; estimates differ", "Sort": 4}, {"Kind": "equiv", "Key": "line", "Label": "Length of the bridge", "Value": 2467.0, "Unit": "m", "Detail": "Cans laid in a single line along the bridge length.", "Source": "Checked 09-12-2026: Network Rail", "Sort": 5}, {"Kind": "geom", "Key": "arm_m", "Label": "Cantilever arm length", "Value": 207.0, "Unit": "m", "Detail": "Each cantilever arm is about 680 ft (207 m). Published sources agree closely on this.", "Source": "Checked 09-12-2026: Network Rail, Britannica", "Sort": 1}, {"Kind": "geom", "Key": "susp_m", "Label": "Suspended span length", "Value": 107.0, "Unit": "m", "Detail": "The suspended girder between cantilever arms is about 350 ft (107 m). With two arms this gives the 521 m main span (some sources say 518 m).", "Source": "Checked 09-12-2026: Network Rail, Britannica, Structurae", "Sort": 2}, {"Kind": "geom", "Key": "tower_h_m", "Label": "Tower height above high water", "Value": 110.0, "Unit": "m", "Detail": "Tower tops are about 361 ft (110 m) above high water. Structurae lists a lower overall height, so sources differ.", "Source": "Checked 09-12-2026: Network Rail", "Sort": 3}, {"Kind": "geom", "Key": "rail_h_m", "Label": "Rail level above high water", "Value": 46.0, "Unit": "m", "Detail": "Rail level is about 150 ft (46 m) above high water. One heritage record gives a higher figure.", "Source": "Checked 09-12-2026: Network Rail; Canmore differs", "Sort": 4}, {"Kind": "geom", "Key": "total_len_m", "Label": "Total length with approaches", "Value": 2467.0, "Unit": "m", "Detail": "Network Rail gives 2,467 m including approach viaducts. Other records give about 2,528 m, so this depends on how it is measured.", "Source": "Checked 09-12-2026: Network Rail; Canmore differs", "Sort": 5}, {"Kind": "geom", "Key": "south_arches", "Label": "South approach spans", "Value": 10.0, "Unit": "spans", "Detail": "Heritage records describe ten approach spans on the south side. Used only to split the approach length between the two ends.", "Source": "Checked 09-12-2026: Canmore", "Sort": 6}, {"Kind": "geom", "Key": "north_arches", "Label": "North approach spans", "Value": 5.0, "Unit": "spans", "Detail": "Heritage records describe five approach spans on the north side.", "Source": "Checked 09-12-2026: Canmore", "Sort": 7}, {"Kind": "geom", "Key": "tower_base_m", "Label": "Tower base width", "Value": 37.0, "Unit": "m", "Detail": "Modelled assumption for drawing the tower legs. Not a published figure.", "Source": "Unverified: modelled assumption", "Sort": 8}, {"Kind": "geom", "Key": "foot_h_m", "Label": "Cantilever foot height above water", "Value": 12.0, "Unit": "m", "Detail": "Modelled assumption for where the lower boom meets the pier. Not a published figure.", "Source": "Unverified: modelled assumption", "Sort": 9}, {"Kind": "weight", "Key": "tube", "Label": "Tower legs and top booms", "Value": 10.0, "Unit": "relative", "Detail": "Assumed relative steel weight per metre for tubular compression members.", "Source": "Unverified: modelled assumption", "Sort": 1}, {"Kind": "weight", "Key": "boom", "Label": "Curved lower boom", "Value": 7.0, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 2}, {"Kind": "weight", "Key": "diag", "Label": "Lattice diagonals", "Value": 2.5, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 3}, {"Kind": "weight", "Key": "brace", "Label": "Tower cross-bracing", "Value": 2.0, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 4}, {"Kind": "weight", "Key": "chord", "Label": "Suspended span chords", "Value": 3.0, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 5}, {"Kind": "weight", "Key": "web", "Label": "Suspended span web", "Value": 1.5, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 6}, {"Kind": "weight", "Key": "deck", "Label": "Rail deck", "Value": 2.0, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 7}, {"Kind": "weight", "Key": "girder", "Label": "Approach viaduct girder", "Value": 1.5, "Unit": "relative", "Detail": "Assumed relative steel weight per metre.", "Source": "Unverified: modelled assumption", "Sort": 8}, {"Kind": "weight", "Key": "pier", "Label": "Piers (masonry)", "Value": 0.0, "Unit": "relative", "Detail": "Piers are masonry and carry no steel weight in the model.", "Source": "Unverified: modelled assumption", "Sort": 9}, {"Kind": "weight", "Key": "arch", "Label": "Decorative arches", "Value": 0.0, "Unit": "relative", "Detail": "Approach arches are drawn for appearance and carry no steel weight in the model.", "Source": "Unverified: modelled assumption", "Sort": 10}];
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var root = document.getElementById('app');
+  var BOUND_DATASOURCE_ID = '';
+  var DS_CAPTION = 'Irn-Bru Forth Bridge Data';
+
+  // ---------- Tableau plumbing (from the starter) ----------
+  function extractData(result) {
+    return result && Array.isArray(result.data) ? result.data : [];
+  }
+
+  function getDataSources() {
+    var wb = tableau.extensions.workbook;
+    if (wb && typeof wb.getAllDataSourcesAsync === 'function') {
+      return wb.getAllDataSourcesAsync();
+    }
+    var wc = tableau.extensions.worksheetContent;
+    if (wc && wc.worksheet && typeof wc.worksheet.getDataSourcesAsync === 'function') {
+      return wc.worksheet.getDataSourcesAsync();
+    }
+    return Promise.resolve([]);
+  }
+
+  function findDataSource(list) {
+    var found = null;
+    (list || []).forEach(function (ds) {
+      if (ds && (ds.name === DS_CAPTION || (BOUND_DATASOURCE_ID && ds.id === BOUND_DATASOURCE_ID))) {
+        found = ds;
+      }
+    });
+    return found || ((list && list.length) ? list[0] : null);
+  }
+
+  function renderError(msg) {
+    root.textContent = '';
+    var p = document.createElement('p');
+    p.className = 'error';
+    p.textContent = 'Live query unavailable: ' + msg;
+    root.appendChild(p);
+  }
+
+  // ---------- Safe DOM helpers (textContent only, never innerHTML) ----------
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function setAttrs(e, attrs) {
+    if (!attrs) { return; }
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined) { return; }
+      if (k === 'text') { e.textContent = v; } else { e.setAttribute(k, v); }
+    });
+  }
+  function append(e, kids) {
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined) { return; }
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+  }
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag); setAttrs(e, attrs); append(e, kids); return e;
+  }
+  function s(tag, attrs, kids) {
+    var e = document.createElementNS(SVGNS, tag); setAttrs(e, attrs); append(e, kids); return e;
+  }
+
+  // ---------- Number formatting ----------
+  var nf = new Intl.NumberFormat('en-GB');
+  function fmtInt(n) { return nf.format(Math.round(n)); }
+  function fmtBig(n) {
+    if (n >= 1e9) { return (n / 1e9).toFixed(2) + ' billion'; }
+    if (n >= 1e6) { return (n / 1e6).toFixed(1) + ' million'; }
+    return fmtInt(n);
+  }
+  function fmtRatio(r) {
+    if (r >= 100) { return fmtInt(r); }
+    if (r >= 10) { return r.toFixed(0); }
+    if (r >= 1) { return r.toFixed(1); }
+    return r.toFixed(2);
+  }
+  function pct(r) { return Math.round(r * 100) + '%'; }
+
+  // ---------- Can model ----------
+  function buildModel(P) {
+    var hM = P.can_height_mm / 1000;
+    var dM = P.can_diameter_mm / 1000;
+    var canVol = Math.PI * Math.pow(dM / 2, 2) * hM;                 // m3 per can (bounding cylinder)
+    var steelKg = P.steel_tonnes * 1000;
+    var steelVol = steelKg / P.steel_density_kgm3;                    // m3 of steel
+    return {
+      h: hM, d: dM, litres: P.can_volume_ml / 1000,
+      byVolume: steelVol / (canVol / P.pack_efficiency),              // cans as bricks filling the steel volume
+      steelVol: steelVol
+    };
+  }
+
+  var EQ_TEXT = {
+    pool: function (n, m, ref) {
+      var r = n * m.litres / ref;
+      return r < 1 ? pct(r) + ' of an Olympic swimming pool of Irn-Bru'
+                   : fmtRatio(r) + ' Olympic swimming pools of Irn-Bru';
+    },
+    everest: function (n, m, ref) {
+      var r = n * m.h / ref;
+      return r < 1 ? pct(r) + ' of the height of Mount Everest, cans stacked end on end'
+                   : fmtRatio(r) + ' Mount Everests, cans stacked end on end';
+    },
+    scotland: function (n, m, ref) {
+      var r = n / ref;
+      return r < 1 ? 'one can for every ' + fmtRatio(1 / r) + ' people in Scotland'
+                   : fmtRatio(r) + ' cans for every person in Scotland';
+    },
+    london: function (n, m, ref) {
+      var r = n * m.d / ref;
+      return r < 1 ? pct(r) + ' of the way from Edinburgh to London, cans side by side'
+                   : fmtRatio(r) + ' times the road from Edinburgh to London, cans side by side';
+    },
+    line: function (n, m, ref) {
+      var r = n * m.d / ref;
+      return r < 1 ? pct(r) + ' of a single line of cans along the bridge'
+                   : 'a line of cans along the whole bridge, ' + fmtRatio(r) + ' times over';
+    }
+  };
+  var EQ_ORDER = ['pool', 'everest', 'scotland', 'london', 'line'];
+
+  // ---------- Bridge geometry: true horizontal scale from the data, optional vertical stretch ----------
+  var W = 1200;
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function pt(x, y) { return { x: x, y: y }; }
+  function qpt(p0, p1, p2, t) {
+    var u = 1 - t;
+    return pt(u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y);
+  }
+  function line(a, b) { return 'M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) + ' L' + b.x.toFixed(1) + ',' + b.y.toFixed(1) + ' '; }
+
+  function geometry(G, ex) {
+    var k = W / G.total_len_m;              // px per metre, horizontal
+    var ky = k * ex;                        // px per metre, vertical
+    var span = 2 * G.arm_m + G.susp_m;
+    var main = 2 * span + 2 * G.arm_m;
+    var approach = G.total_len_m - main;
+    var south = approach * G.south_arches / (G.south_arches + G.north_arches);
+    var topMargin = 28;
+    var yHW = topMargin + G.tower_h_m * ky;
+    var g = {
+      k: k, ky: ky, W: W, yHW: yHW, H: Math.round(yHW + 34),
+      deck: yHW - G.rail_h_m * ky,
+      top: topMargin,
+      base: yHW - G.foot_h_m * ky,
+      armPx: G.arm_m * k,
+      baseHalf: G.tower_base_m * k / 2,
+      towers: [], secs: []
+    };
+    var m0 = south + G.arm_m;
+    for (var i = 0; i < 3; i++) { g.towers.push((m0 + i * span) * k); }
+    var S = south;
+    var defs = [
+      ['South approach viaduct', 'South Queensferry end', 0, S, 'Approach viaduct leading onto the first cantilever. Length shown is derived from the total length and span counts.'],
+      ['Queensferry cantilever', 'Southern tower', S, S + 2 * G.arm_m, 'The southern of the three double cantilevers.'],
+      ['Suspended span (south)', 'Between Queensferry and Inchgarvie', S + 2 * G.arm_m, S + 2 * G.arm_m + G.susp_m, 'A girder span resting between the ends of two cantilever arms.'],
+      ['Inchgarvie cantilever', 'Central tower', S + 2 * G.arm_m + G.susp_m, S + 4 * G.arm_m + G.susp_m, 'The central cantilever, built out from Inchgarvie island.'],
+      ['Suspended span (north)', 'Between Inchgarvie and Fife', S + 4 * G.arm_m + G.susp_m, S + 4 * G.arm_m + 2 * G.susp_m, 'A girder span resting between the ends of two cantilever arms.'],
+      ['Fife cantilever', 'Northern tower', S + 4 * G.arm_m + 2 * G.susp_m, S + main, 'The northern of the three double cantilevers.'],
+      ['North approach viaduct', 'North Queensferry end', S + main, G.total_len_m, 'Approach viaduct carrying the line on towards Fife.']
+    ];
+    defs.forEach(function (d) {
+      g.secs.push({ name: d[0], where: d[1], m0: d[2], m1: d[3], x0: d[2] * k, x1: d[3] * k, info: d[4] });
+    });
+    g.southPx = S * k;
+    g.mainEndPx = (S + main) * k;
+    g.southArches = G.south_arches; g.northArches = G.north_arches;
+    return g;
+  }
+
+  // ---------- Members in metre space: used for drawing and for the modelled steel split ----------
+  // Relative steel weight per metre by member type. These are modelling assumptions, not published figures:
+  // tubes (tower legs and top booms) are heaviest; piers and decorative arches carry no steel weight.
+  var REL_WEIGHT = { tube: 10, boom: 7, diag: 2.5, brace: 2, chord: 3, web: 1.5, deck: 2, girder: 1.5, pier: 0, arch: 0 };
+
+  function qp(a, c, b, t) {
+    var u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+  }
+
+  function buildMembers(G) {
+    var span = 2 * G.arm_m + G.susp_m, main = 2 * span + 2 * G.arm_m;
+    var south = (G.total_len_m - main) * G.south_arches / (G.south_arches + G.north_arches);
+    var rail = G.rail_h_m, top = G.tower_h_m, foot = G.foot_h_m, bh = G.tower_base_m / 2;
+    var out = [];
+    function L(type, ax, ah, bx, bhh) { out.push({ t: 'L', type: type, a: [ax, ah], b: [bx, bhh] }); }
+    function Q(type, ax, ah, cx, ch, bx, bhh) { out.push({ t: 'Q', type: type, a: [ax, ah], c: [cx, ch], b: [bx, bhh] }); }
+    function pier(x, h) {
+      L('pier', x - 3, h, x - 5.5, 0);
+      L('pier', x + 3, h, x + 5.5, 0);
+      for (var j = 1; j <= 3; j++) {
+        var hj = h * (1 - j / 4), half = lerp(3, 5.5, j / 4);
+        L('pier', x - half, hj, x + half, hj);
+      }
+    }
+    L('deck', 0, rail, G.total_len_m, rail);
+    for (var i = 0; i < 3; i++) {
+      var cx = south + G.arm_m + i * span;
+      [-1, 1].forEach(function (sg) {
+        var ex = cx + sg * G.arm_m;
+        var c = [cx + sg * G.arm_m * 0.52, rail + (foot - rail) * 0.12];
+        var f = [cx + sg * bh, foot];
+        L('tube', ex, rail, cx, top);                 // top boom (compression tube)
+        Q('boom', ex, rail, c[0], c[1], f[0], f[1]);  // curved lower boom
+        var n = 12;
+        for (var k = 0; k < n; k++) {
+          var u0 = k / n, u1 = (k + 1) / n;
+          var t0 = [lerp(ex, cx, u0), lerp(rail, top, u0)];
+          var t1 = [lerp(ex, cx, u1), lerp(rail, top, u1)];
+          var bq = qp([ex, rail], c, f, u0);
+          L('diag', t0[0], t0[1], bq[0], bq[1]);
+          L('diag', bq[0], bq[1], t1[0], t1[1]);
+        }
+        L('tube', f[0], f[1], cx, top);               // inclined tower leg
+        pier(f[0], foot);
+      });
+      L('tube', cx, foot, cx, top);                   // central tower post
+      var steps = 10;
+      for (var v = 0; v < steps; v++) {
+        var v0 = 0.1 + v * (0.9 / steps), v1 = Math.min(1, 0.1 + (v + 1) * (0.9 / steps));
+        var l0 = [lerp(cx, cx - bh, v0), lerp(top, foot, v0)];
+        var r0 = [lerp(cx, cx + bh, v0), lerp(top, foot, v0)];
+        var r1 = [lerp(cx, cx + bh, v1), lerp(top, foot, v1)];
+        L('brace', l0[0], l0[1], r0[0], r0[1]);
+        L('brace', l0[0], l0[1], r1[0], r1[1]);
+      }
+      L('brace', cx - bh, foot, cx + bh, foot);
+    }
+    var up = 9, dn = 4;
+    for (var q = 0; q < 2; q++) {
+      var xa = south + G.arm_m + q * span + G.arm_m, xb = xa + G.susp_m;
+      L('chord', xa, rail + up, xb, rail + up);
+      L('chord', xa, rail - dn, xb, rail - dn);
+      var bays = 6;
+      for (var j2 = 0; j2 < bays; j2++) {
+        var x0 = lerp(xa, xb, j2 / bays), x1 = lerp(xa, xb, (j2 + 1) / bays);
+        L('web', x0, rail + up, x0, rail - dn);
+        L('web', x0, rail - dn, x1, rail + up);
+        L('web', x0, rail + up, x1, rail - dn);
+      }
+      L('web', xb, rail + up, xb, rail - dn);
+    }
+    var depth = 6, dip = 12;
+    [[0, south, G.south_arches], [south + main, G.total_len_m, G.north_arches]].forEach(function (rng) {
+      var bays2 = rng[2], bw = (rng[1] - rng[0]) / bays2;
+      L('girder', rng[0], rail - depth, rng[1], rail - depth);
+      for (var b = 0; b <= bays2; b++) { L('pier', rng[0] + b * bw, rail - depth, rng[0] + b * bw, 0); }
+      for (var a = 0; a < bays2; a++) {
+        var ax0 = rng[0] + a * bw, ax1 = ax0 + bw;
+        Q('arch', ax0, rail - depth, (ax0 + ax1) / 2, rail - depth - dip, ax1, rail - depth);
+      }
+    });
+    return out;
+  }
+
+  // Modelled steel split: each member's length x its assumed relative weight, normalised to the total.
+  function buildSteelModel(members, totalLen) {
+    var bins = [], i;
+    for (i = 0; i <= Math.ceil(totalLen); i++) { bins.push(0); }
+    members.forEach(function (m) {
+      var rw = REL_WEIGHT[m.type];
+      if (!rw) { return; }
+      var n = 16, prev = m.a;
+      for (var q = 1; q <= n; q++) {
+        var t = q / n;
+        var cur = m.t === 'L' ? [lerp(m.a[0], m.b[0], t), lerp(m.a[1], m.b[1], t)] : qp(m.a, m.c, m.b, t);
+        var len = Math.sqrt(Math.pow(cur[0] - prev[0], 2) + Math.pow(cur[1] - prev[1], 2));
+        var idx = Math.min(bins.length - 1, Math.max(0, Math.floor((cur[0] + prev[0]) / 2)));
+        bins[idx] += len * rw;
+        prev = cur;
+      }
+    });
+    var cum = [0];
+    bins.forEach(function (b) { cum.push(cum[cum.length - 1] + b); });
+    var tot = cum[cum.length - 1];
+    return {
+      cum: function (xm) {
+        xm = Math.max(0, Math.min(totalLen, xm));
+        var k = Math.floor(xm), f = xm - k;
+        var a = cum[k], b = cum[Math.min(k + 1, cum.length - 1)];
+        return (a + (b - a) * f) / tot;
+      }
+    };
+  }
+
+  function structurePath(g, members) {
+    var d = '';
+    members.forEach(function (m) {
+      var ax = m.a[0] * g.k, ay = g.yHW - m.a[1] * g.ky, bx = m.b[0] * g.k, by = g.yHW - m.b[1] * g.ky;
+      if (m.t === 'Q') {
+        var cx = m.c[0] * g.k, cy = g.yHW - m.c[1] * g.ky;
+        d += 'M' + ax.toFixed(1) + ',' + ay.toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + bx.toFixed(1) + ',' + by.toFixed(1) + ' ';
+      } else if (m.type === 'tube') {
+        var dx = bx - ax, dy = by - ay, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var ox = -dy / len * 1.1, oy = dx / len * 1.1;
+        d += 'M' + (ax + ox).toFixed(1) + ',' + (ay + oy).toFixed(1) + ' L' + (bx + ox).toFixed(1) + ',' + (by + oy).toFixed(1) + ' ';
+        d += 'M' + (ax - ox).toFixed(1) + ',' + (ay - oy).toFixed(1) + ' L' + (bx - ox).toFixed(1) + ',' + (by - oy).toFixed(1) + ' ';
+      } else {
+        d += 'M' + ax.toFixed(1) + ',' + ay.toFixed(1) + ' L' + bx.toFixed(1) + ',' + by.toFixed(1) + ' ';
+      }
+    });
+    return d;
+  }
+  var TRAIN_SCALE = 0.6;
+  function buildTrain() {
+    var g = s('g', { 'class': 'train' });
+    var cars = 5, cw = 34, gap = 3, ch = 14;
+    for (var i = 0; i < cars; i++) {
+      var x = -(i + 1) * (cw + gap) - 30;
+      g.appendChild(s('rect', { x: x, y: -ch - 1, width: cw, height: ch, rx: 3, fill: '#1c3a8a', stroke: '#6f93f0', 'stroke-width': 1 }));
+      for (var w = 0; w < 4; w++) {
+        g.appendChild(s('rect', { x: x + 4 + w * 8, y: -ch + 2, width: 5, height: 5, rx: 1, fill: '#ffb066' }));
+      }
+    }
+    g.appendChild(s('rect', { x: -32, y: -ch - 3, width: 32, height: ch + 2, rx: 4, fill: '#ff6a13', stroke: '#ffd2a8', 'stroke-width': 1 }));
+    g.appendChild(s('rect', { x: -10, y: -ch, width: 7, height: 6, rx: 1, fill: '#0a0f1f' }));
+    g.appendChild(s('rect', { x: -32, y: -5, width: 32, height: 2, fill: '#0a0f1f', opacity: 0.55 }));
+    g.appendChild(s('circle', { cx: -1, cy: -9, r: 2, fill: '#fff6d6' }));
+    return g;
+  }
+
+  function buildBridgeSvg(g, ex, onJump) {
+    var svg = s('svg', { viewBox: '0 0 ' + g.W + ' ' + g.H, role: 'img', 'class': 'bridge-svg',
+      'aria-label': 'Forth Bridge drawn from published dimensions, filling with Irn-Bru cans as a train crosses from south to north' });
+    var defs = s('defs');
+    var grad = s('linearGradient', { id: 'waterGrad', x1: 0, y1: 0, x2: 0, y2: 1 }, [
+      s('stop', { offset: '0%', 'stop-color': '#17306b' }), s('stop', { offset: '100%', 'stop-color': '#0a0f1f' })]);
+    var sky = s('radialGradient', { id: 'skyGlow', cx: '50%', cy: '30%', r: '70%' }, [
+      s('stop', { offset: '0%', 'stop-color': '#ff6a13', 'stop-opacity': 0.18 }),
+      s('stop', { offset: '100%', 'stop-color': '#ff6a13', 'stop-opacity': 0 })]);
+    var struct = s('g', { id: 'structure', fill: 'none' }, [s('path', { d: structurePath(g, g.members) })]);
+    var clip = s('clipPath', { id: 'reveal' }, [s('rect', { id: 'revealRect', x: 0, y: 0, width: 0, height: g.H })]);
+    append(defs, [grad, sky, struct, clip]);
+    svg.appendChild(defs);
+    svg.appendChild(s('rect', { x: 0, y: 0, width: g.W, height: g.H, fill: 'url(#skyGlow)' }));
+    svg.appendChild(s('rect', { x: 0, y: g.yHW, width: g.W, height: g.H - g.yHW, fill: 'url(#waterGrad)' }));
+    for (var i = 0; i < 6; i++) {
+      svg.appendChild(s('path', { d: 'M' + (40 + i * 200) + ',' + (g.yHW + 12 + (i % 2) * 7) + ' q20,-5 40,0 t40,0', fill: 'none',
+        stroke: '#2a4a9a', 'stroke-width': 1.2, opacity: 0.6 }));
+    }
+    svg.appendChild(s('use', { href: '#structure', 'class': 'dim' }));
+    svg.appendChild(s('g', { 'clip-path': 'url(#reveal)' }, [s('use', { href: '#structure', 'class': 'lit' })]));
+    var hits = s('g', { 'class': 'hits' });
+    g.secs.forEach(function (sec, idx) {
+      hits.appendChild(s('rect', { x: sec.x0, y: 0, width: sec.x1 - sec.x0, height: g.H, fill: 'transparent', 'data-section': idx,
+        tabindex: 0, 'aria-label': sec.name }));
+    });
+    svg.appendChild(hits);
+    svg.appendChild(s('g', { id: 'trainLayer', transform: 'translate(0,' + g.deck.toFixed(1) + ') scale(' + TRAIN_SCALE + ')' }, [buildTrain()]));
+    svg.appendChild(s('text', { x: 12, y: g.H - 8, 'class': 'svg-note', text: 'South Queensferry' }));
+    svg.appendChild(s('text', { x: g.W - 12, y: g.H - 8, 'class': 'svg-note', 'text-anchor': 'end', text: 'North Queensferry' }));
+    svg.appendChild(s('text', { x: g.W / 2, y: g.H - 8, 'class': 'svg-note', 'text-anchor': 'middle',
+      text: (ex === 1 ? 'True scale' : 'Height stretched ' + ex + 'x, length true') + '. Train enlarged for visibility. Click the bridge to move the train.' }));
+    svg.addEventListener('click', function (ev) {
+      var r = svg.getBoundingClientRect();
+      if (r.width > 0) { onJump(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); }
+    });
+    return svg;
+  }
+
+  // ---------- Tooltip ----------
+  var tipEl = null;
+  function setupTooltip() {
+    tipEl = h('div', { 'class': 'tip', role: 'tooltip' });
+    tipEl.style.display = 'none';
+    document.body.appendChild(tipEl);
+  }
+  function showTip(spec, x, y) {
+    tipEl.textContent = '';
+    tipEl.appendChild(h('div', { 'class': 'tip-title', text: spec.title }));
+    (spec.lines || []).forEach(function (l) { tipEl.appendChild(h('div', { 'class': 'tip-line', text: l })); });
+    tipEl.style.display = 'block';
+    var pad = 14, tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+    var left = x + pad, top = y + pad;
+    if (left + tw > window.innerWidth - 6) { left = Math.max(6, x - tw - pad); }
+    if (top + th > window.innerHeight - 6) { top = Math.max(6, y - th - pad); }
+    tipEl.style.left = left + 'px';
+    tipEl.style.top = top + 'px';
+  }
+  function hideTip() { if (tipEl) { tipEl.style.display = 'none'; } }
+  function attachTip(el, specFn) { el.__tip = specFn; }
+  function tipSource(node) {
+    while (node && node !== document.body) {
+      if (node.__tip) { return node; }
+      node = node.parentNode;
+    }
+    return null;
+  }
+  function wireTooltipEvents() {
+    document.addEventListener('mousemove', function (ev) {
+      var src = tipSource(ev.target);
+      if (src) { showTip(src.__tip(), ev.clientX, ev.clientY); } else { hideTip(); }
+    });
+    document.addEventListener('mouseleave', hideTip);
+    document.addEventListener('focusin', function (ev) {
+      var src = tipSource(ev.target);
+      if (src) {
+        var r = src.getBoundingClientRect();
+        showTip(src.__tip(), r.left + r.width / 2, r.top + r.height / 2);
+      }
+    });
+    document.addEventListener('focusout', hideTip);
+  }
+
+  // ---------- App ----------
+  function startApp(rows) {
+    var P = {}, G = {}, GMETA = {}, WMETA = [], FACTS = [], EQS = {}, EQ_META = {};
+    rows.forEach(function (r) {
+      var val = r.Value;
+      if (val === undefined || val === null) {
+        Object.keys(r).forEach(function (k) { if (/value/i.test(k) && typeof r[k] === 'number') { val = r[k]; } });
+      }
+      var o = { kind: r.Kind, key: r.Key, label: r.Label, value: Number(val), unit: r.Unit, detail: r.Detail, source: r.Source, sort: Number(r.Sort) };
+      if (o.kind === 'param') { P[o.key] = o.value; }
+      else if (o.kind === 'geom') { G[o.key] = o.value; GMETA[o.key] = o; }
+      else if (o.kind === 'weight') { REL_WEIGHT[o.key] = o.value; WMETA.push(o); }
+      else if (o.kind === 'fact') { FACTS.push(o); }
+      else if (o.kind === 'equiv') { EQS[o.key] = o.value; EQ_META[o.key] = o; }
+    });
+    FACTS.sort(function (a, b) { return a.sort - b.sort; });
+    ['steel_tonnes', 'steel_density_kgm3', 'can_height_mm', 'can_diameter_mm', 'can_volume_ml', 'pack_efficiency'].forEach(function (k) {
+      if (!(P[k] > 0)) { throw new Error('Missing parameter "' + k + '" in the embedded data.'); }
+    });
+    ['arm_m', 'susp_m', 'tower_h_m', 'rail_h_m', 'total_len_m', 'south_arches', 'north_arches', 'tower_base_m', 'foot_h_m'].forEach(function (k) {
+      if (!(G[k] > 0)) { throw new Error('Missing geometry value "' + k + '" in the embedded data.'); }
+    });
+    var M = buildModel(P);
+    var eqKeys = EQ_ORDER.filter(function (k) { return EQS[k] > 0 && EQ_TEXT[k]; });
+
+    var state = { p: 0, playing: false, speed: 1, ex: 4, lastK: -1 };
+    var BASE_SECONDS = 32;
+    var geo = null, revealRect = null, trainLayer = null;
+    function total() { return M.byVolume; }
+    var MEM = buildMembers(G);
+    var STEEL = buildSteelModel(MEM, G.total_len_m);
+    function frac(p) { return STEEL.cum(p * G.total_len_m); }      // share of the steel in place when the train head is at p
+
+    root.textContent = '';
+    setupTooltip();
+    wireTooltipEvents();
+
+    var hero = h('h1', { 'class': 'hero' });
+    var sub = h('p', { 'class': 'sub' });
+    var playBtn = h('button', { type: 'button', 'class': 'btn primary', 'aria-label': 'Play or pause the train' });
+    var resetBtn = h('button', { type: 'button', 'class': 'btn', text: 'Restart' });
+    var scrub = h('input', { type: 'range', min: 0, max: 1000, value: 0, 'class': 'scrub', 'aria-label': 'Train position along the bridge' });
+    function seg(opts, current, onPick, tipFn) {
+      var wrap = h('div', { 'class': 'seg', role: 'group' });
+      opts.forEach(function (o) {
+        var b = h('button', { type: 'button', 'class': 'seg-btn', text: o.label, 'data-v': o.v, 'aria-pressed': String(o.v === current) });
+        if (tipFn) { attachTip(b, function () { return tipFn(o.v); }); }
+        b.addEventListener('click', function () {
+          Array.prototype.forEach.call(wrap.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); });
+          onPick(o.v);
+        });
+        wrap.appendChild(b);
+      });
+      return wrap;
+    }
+    var speedSeg = seg([{ v: '0.5', label: '0.5x' }, { v: '1', label: '1x' }, { v: '2', label: '2x' }, { v: '4', label: '4x' }], '1',
+      function (v) { state.speed = Number(v); },
+      function (v) { return { title: 'Train speed', lines: ['Crossing takes about ' + Math.round(BASE_SECONDS / Number(v)) + ' seconds at ' + v + 'x.'] }; });
+    var scaleSeg = seg([{ v: '1', label: 'True scale' }, { v: '4', label: 'Height 4x' }], '4',
+      function (v) { state.ex = Number(v); mountBridge(); },
+      function (v) {
+        return v === '1'
+          ? { title: 'True scale', lines: ['Length and height at the same scale. The bridge is long and low, so detail is small.'] }
+          : { title: 'Height stretched 4x', lines: ['Length stays true to the published dimensions. Heights are stretched 4x so the towers and lattice are readable.'] };
+      });
+
+    var bridgeCard = h('section', { 'class': 'card bridge-card' });
+    var bridgeStage = h('div', { 'class': 'bridge-stage' });
+    bridgeCard.appendChild(bridgeStage);
+
+    var countNum = h('div', { 'class': 'count-num', 'aria-live': 'off' });
+    var countPct = h('div', { 'class': 'count-pct' });
+    var countSteel = h('div', { 'class': 'count-steel' });
+    var counterCard = h('section', { 'class': 'card counter', tabindex: 0 }, [
+      h('div', { 'class': 'eyebrow', text: 'Irn-Bru cans used so far' }), countNum, countPct, countSteel]);
+    attachTip(counterCard, function () {
+      return { title: 'How the count works', lines: [
+        'Cans used = share of the steel behind the train x total cans.',
+        'The steel split is a model, not a published figure: each member\'s length x an assumed relative weight per metre (tubes heaviest). The cantilevers therefore count for much more than the approach viaducts.'] };
+    });
+
+    var calloutHead = h('div', { 'class': 'eyebrow', text: 'That is equivalent to' });
+    var calloutList = h('ul', { 'class': 'callout-list' });
+    var calloutLog = h('div', { 'class': 'callout-log' });
+    var calloutCard = h('section', { 'class': 'card callout', 'aria-live': 'polite' }, [calloutHead, calloutList, calloutLog]);
+
+    var factsGrid = h('div', { 'class': 'facts-grid' });
+    FACTS.forEach(function (f) {
+      var big = f.unit === 'year' ? String(Math.round(f.value)) : fmtInt(f.value);
+      var unit = f.unit === 'year' ? '' : f.unit === 'm' ? ' m' : (f.unit ? ' ' + f.unit : '');
+      var card = h('div', { 'class': 'fact' + (/unverified/i.test(f.source) ? ' unverified' : ''), tabindex: 0 }, [
+        h('div', { 'class': 'fact-value', text: big + unit }),
+        h('div', { 'class': 'fact-label', text: f.label })]);
+      attachTip(card, function () { return { title: f.label, lines: [f.detail, 'Source: ' + f.source] }; });
+      factsGrid.appendChild(card);
+    });
+
+    var geomFacts = h('div', { 'class': 'facts-grid' });
+    ['arm_m', 'susp_m', 'tower_h_m', 'rail_h_m', 'total_len_m', 'tower_base_m', 'foot_h_m'].forEach(function (key) {
+      var m = GMETA[key];
+      var card = h('div', { 'class': 'fact' + (/unverified/i.test(m.source) ? ' unverified' : ''), tabindex: 0 }, [
+        h('div', { 'class': 'fact-value', text: fmtInt(m.value) + ' m' }),
+        h('div', { 'class': 'fact-label', text: m.label })]);
+      attachTip(card, function () { return { title: m.label, lines: [m.detail, 'Source: ' + m.source] }; });
+      geomFacts.appendChild(card);
+    });
+
+    var assumptions = 'Assumptions: ' + fmtInt(P.steel_tonnes) + ' tonnes of steel at ' + fmtInt(P.steel_density_kgm3) +
+      ' kg/m3; 330 ml can ' + P.can_height_mm + ' mm high and ' + P.can_diameter_mm + ' mm wide; hexagonal packing ' + (P.pack_efficiency * 100).toFixed(1) + '%. Indicative only; public figures to be verified before external use.';
+    var foot = h('footer', { 'class': 'foot' }, [
+      h('p', { text: 'Data: embedded snapshot (09-12-2026). It does not refresh from a live source. Figures were checked against named sources by web search on 09-12-2026 and sources often differ; hover any figure for its source. A dashed outline marks an unverified or modelled figure.' }),
+      h('p', { text: 'Drawing: horizontal positions come from published dimensions. Approach viaduct lengths are derived from the total length and span counts. Tower base width and foot height are modelled assumptions. The steel split by section is a model from member lengths and assumed relative weights, not a published breakdown.' }),
+      h('p', { text: assumptions }),
+      h('p', { text: 'Unofficial personal project. Irn-Bru is a trademark of its owner. Only an inspired colour palette is used.' })]);
+
+    var controls = h('div', { 'class': 'controls' }, [playBtn, resetBtn, scrub, h('span', { 'class': 'ctl-label', text: 'Speed' }), speedSeg,
+      h('span', { 'class': 'ctl-label', text: 'Scale' }), scaleSeg]);
+
+    root.appendChild(h('header', { 'class': 'top' }, [hero, sub]));
+    bridgeCard.appendChild(controls);
+    root.appendChild(h('main', { 'class': 'main' }, [bridgeCard, h('div', { 'class': 'side' }, [counterCard, calloutCard])]));
+    root.appendChild(h('section', { 'class': 'facts' }, [h('h2', { text: 'About the bridge' }), factsGrid]));
+    root.appendChild(h('section', { 'class': 'facts' }, [h('h2', { text: 'Dimensions used to draw it' }), geomFacts]));
+    var steelRows = h('div', { 'class': 'steel-rows' });
+    geometry(G, 1).secs.forEach(function (sec) {
+      var share = STEEL.cum(sec.m1) - STEEL.cum(sec.m0);
+      var fill = h('div', { 'class': 'steel-fill' });
+      fill.style.width = (share * 100).toFixed(1) + '%';
+      var row = h('div', { 'class': 'steel-row', tabindex: 0 }, [
+        h('div', { 'class': 'steel-name', text: sec.name }),
+        h('div', { 'class': 'steel-track' }, [fill]),
+        h('div', { 'class': 'steel-val', text: pct(share) + ' | ' + fmtInt(P.steel_tonnes * share) + ' t | ' + fmtBig(total() * share) + ' cans' })]);
+      attachTip(row, function () {
+        return { title: sec.name, lines: [sec.info, 'Length: about ' + fmtInt(sec.m1 - sec.m0) + ' m',
+          'Modelled from member lengths and assumed relative weights. Not a published breakdown.'] };
+      });
+      steelRows.appendChild(row);
+    });
+    var weightNote = 'Assumed relative steel weight per metre (modelled, unverified): ' + WMETA.map(function (w) { return w.label + ' ' + w.value; }).join('; ') + '.';
+    root.appendChild(h('section', { 'class': 'facts' }, [h('h2', { text: 'Where the steel is (modelled)' }), steelRows, h('p', { 'class': 'foot', text: weightNote })]));
+    root.appendChild(foot);
+
+    function mountBridge() {
+      geo = geometry(G, state.ex);
+      geo.members = MEM;
+      var svg = buildBridgeSvg(geo, state.ex, function (p) { state.p = p; state.lastK = -1; render(); });
+      bridgeStage.textContent = '';
+      bridgeStage.appendChild(svg);
+      revealRect = svg.querySelector('#revealRect');
+      trainLayer = svg.querySelector('#trainLayer');
+      Array.prototype.forEach.call(svg.querySelectorAll('[data-section]'), function (r) {
+        var sec = geo.secs[Number(r.getAttribute('data-section'))];
+        attachTip(r, function () {
+          var share = STEEL.cum(sec.m1) - STEEL.cum(sec.m0);
+          var headX = state.p * W;
+          var status = headX >= sec.x1 ? 'Built' : headX > sec.x0 ? 'Being built now' : 'Not yet reached';
+          return { title: sec.name + ' (' + sec.where + ')', lines: [sec.info,
+            'Length: about ' + fmtInt(sec.m1 - sec.m0) + ' m',
+            'Modelled steel: about ' + fmtInt(P.steel_tonnes * share) + ' tonnes (' + pct(share) + ' of the total)',
+            'Cans for this stretch: ' + fmtBig(total() * share),
+            'Status: ' + status] };
+        });
+      });
+      attachTip(trainLayer, function () {
+        return { title: 'The train', lines: ['Heading north across the bridge. Drawn larger than life so it can be seen.', 'Cans used so far: ' + fmtInt(total() * frac(state.p))] };
+      });
+      render();
+    }
+
+    function calloutSet(k) {
+      var picks = [];
+      for (var i = 0; i < 3 && i < eqKeys.length; i++) { picks.push(eqKeys[(k + i) % eqKeys.length]); }
+      return picks.map(function (key) { return { key: key, text: EQ_TEXT[key](total() * frac(k / 10), M, EQS[key]) }; });
+    }
+
+    function renderCallouts(k) {
+      calloutList.textContent = '';
+      calloutLog.textContent = '';
+      if (k === 0) {
+        calloutList.appendChild(h('li', { text: 'Press play. The train starts at the south end and the bridge turns to cans as it crosses.' }));
+        return;
+      }
+      calloutHead.textContent = 'At ' + (k * 10) + '% across, that is equivalent to';
+      calloutSet(k).forEach(function (c) {
+        var li = h('li', { text: c.text });
+        attachTip(li, function () {
+          var m = EQ_META[c.key];
+          return { title: m.label, lines: [m.detail, 'Source: ' + m.source] };
+        });
+        calloutList.appendChild(li);
+      });
+      calloutList.classList.remove('pulse');
+      void calloutList.offsetWidth;
+      calloutList.classList.add('pulse');
+    }
+
+    function render() {
+      var n = total();
+      hero.textContent = 'How many Irn-Bru cans would it take to rebuild the Forth Bridge?';
+      sub.textContent = 'Cans placed end to end and side by side to fill the same volume as the bridge\'s steel (best-case packing, so a lower bound).';
+      var x = state.p * W;
+      if (revealRect) { revealRect.setAttribute('width', x.toFixed(1)); }
+      if (trainLayer) { trainLayer.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + geo.deck.toFixed(1) + ') scale(' + TRAIN_SCALE + ')'); }
+      var fr = frac(state.p);
+      countNum.textContent = fmtInt(n * fr);
+      countPct.textContent = pct(fr) + ' of the steel rebuilt (' + pct(state.p) + ' of the way across)';
+      countSteel.textContent = fmtInt(P.steel_tonnes * fr) + ' of ' + fmtInt(P.steel_tonnes) + ' tonnes replaced (modelled split)';
+      scrub.value = String(Math.round(state.p * 1000));
+      playBtn.textContent = state.playing ? 'Pause' : (state.p >= 1 ? 'Replay' : 'Play');
+      var k = Math.min(10, Math.floor(state.p * 10 + 1e-9));
+      if (k !== state.lastK) { state.lastK = k; renderCallouts(k); }
+    }
+
+    var last = null;
+    function frame(ts) {
+      if (!state.playing) { last = null; return; }
+      if (last === null) { last = ts; }
+      var dt = Math.min(0.1, (ts - last) / 1000);
+      last = ts;
+      state.p = Math.min(1, state.p + dt * state.speed / BASE_SECONDS);
+      if (state.p >= 1) { state.playing = false; }
+      render();
+      if (state.playing) { requestAnimationFrame(frame); }
+    }
+    function play() {
+      if (state.p >= 1) { state.p = 0; state.lastK = -1; }
+      state.playing = true; last = null; render(); requestAnimationFrame(frame);
+    }
+    playBtn.addEventListener('click', function () { if (state.playing) { state.playing = false; render(); } else { play(); } });
+    resetBtn.addEventListener('click', function () { state.playing = false; state.p = 0; state.lastK = -1; render(); });
+    scrub.addEventListener('input', function () { state.p = Number(scrub.value) / 1000; render(); });
+
+    mountBridge();
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) { setTimeout(function () { if (state.p === 0 && !state.playing) { play(); } }, 900); }
+  }
+
+  function boot() {
+    if (!window.tableau || !tableau.extensions) {
+      renderError('Extensions API not loaded');
+      return;
+    }
+    if (!root) { return; }
+    tableau.extensions.initializeAsync().then(function () {
+      return getDataSources();
+    }).then(function (list) {
+      var ds = findDataSource(list);
+      if (!ds) { renderError('no data source found in the workbook'); return; }
+      var query = { fields: [
+        { fieldCaption: 'Kind' }, { fieldCaption: 'Key' }, { fieldCaption: 'Label' },
+        { fieldCaption: 'Value', function: 'SUM' }, { fieldCaption: 'Unit' },
+        { fieldCaption: 'Detail' }, { fieldCaption: 'Source' }, { fieldCaption: 'Sort' }
+      ] };
+      return ds.queryAsync(query).then(function (result) {
+        var rows = extractData(result);
+        if (!rows.length) { throw new Error('the embedded data returned no rows'); }
+        startApp(rows);
+      });
+    }).catch(function (err) {
+      renderError((err && (err.message || err.errorCode)) || String(err));
+    });
+  }
+
+  boot();
+})();
+
+</script>
+</body>
+</html>
