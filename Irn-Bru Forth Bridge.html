@@ -66,7 +66,14 @@ body {
 .bridge-svg { width: 100%; height: auto; display: block; cursor: pointer; }
 .bridge-svg .dim { stroke: #2f4590; stroke-width: 2; }
 .bridge-svg .lit { stroke: var(--orange); stroke-width: 3.2; stroke-dasharray: 6 1.6; filter: drop-shadow(0 0 3px rgba(255, 106, 19, 0.7)); }
-.svg-note { fill: var(--muted); font-size: 12px; }
+.svg-note { fill: var(--muted); font-size: 17px; }
+.svg-label { fill: var(--amber); font-size: 19px; font-weight: 700; }
+.svg-span { fill: #aab6dd; font-size: 17px; }
+.eq-icon { margin-right: 8px; font-size: 1.15rem; vertical-align: -1px; }
+.bridge-card { position: relative; }
+.status-pill { position: absolute; top: 14px; right: 16px; z-index: 2; background: rgba(10,15,31,0.85); font-size: 0.8rem; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--blue); color: #cfd9ff; }
+.status-pill[data-s='Playing'] { border-color: var(--orange); color: var(--amber); }
+.status-pill[data-s='Paused'] { background: var(--blue); color: #fff; }
 
 .eyebrow { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.07em; }
 .eyebrow.small { margin-top: 10px; }
@@ -245,16 +252,17 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
                    : fmtRatio(r) + ' cans for every person in Scotland';
     },
     london: function (n, m, ref) {
-      var r = n * m.d / ref;
-      return r < 1 ? pct(r) + ' of the way from Edinburgh to London, cans side by side'
-                   : fmtRatio(r) + ' times the road from Edinburgh to London, cans side by side';
+      var r = n * m.h / ref;
+      return r < 1 ? pct(r) + ' of the way from Edinburgh to London, cans end to end'
+                   : fmtRatio(r) + ' times the road from Edinburgh to London, cans end to end';
     },
     line: function (n, m, ref) {
-      var r = n * m.d / ref;
-      return r < 1 ? pct(r) + ' of a single line of cans along the bridge'
-                   : 'a line of cans along the whole bridge, ' + fmtRatio(r) + ' times over';
+      var r = n * m.h / ref;
+      return r < 1 ? pct(r) + ' of a single line of cans, end to end, along the bridge'
+                   : 'a line of cans, end to end, along the whole bridge, ' + fmtRatio(r) + ' times over';
     }
   };
+  var EQ_ICON = { pool: '\uD83C\uDFCA', everest: '\uD83C\uDFD4\uFE0F', scotland: '\uD83D\uDC65', london: '\uD83D\uDE8C', line: '\uD83D\uDCCF' };
   var EQ_ORDER = ['pool', 'everest', 'scotland', 'london', 'line'];
 
   // ---------- Bridge geometry: true horizontal scale from the data, optional vertical stretch ----------
@@ -277,7 +285,7 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
     var topMargin = 28;
     var yHW = topMargin + G.tower_h_m * ky;
     var g = {
-      k: k, ky: ky, W: W, yHW: yHW, H: Math.round(yHW + 34),
+      k: k, ky: ky, W: W, yHW: yHW, H: Math.round(yHW + 92),
       deck: yHW - G.rail_h_m * ky,
       top: topMargin,
       base: yHW - G.foot_h_m * ky,
@@ -485,10 +493,20 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
     });
     svg.appendChild(hits);
     svg.appendChild(s('g', { id: 'trainLayer', transform: 'translate(0,' + g.deck.toFixed(1) + ') scale(' + TRAIN_SCALE + ')' }, [buildTrain()]));
-    svg.appendChild(s('text', { x: 12, y: g.H - 8, 'class': 'svg-note', text: 'South Queensferry' }));
-    svg.appendChild(s('text', { x: g.W - 12, y: g.H - 8, 'class': 'svg-note', 'text-anchor': 'end', text: 'North Queensferry' }));
-    svg.appendChild(s('text', { x: g.W / 2, y: g.H - 8, 'class': 'svg-note', 'text-anchor': 'middle',
-      text: (ex === 1 ? 'True scale' : 'Height stretched ' + ex + 'x, length true') + '. Train enlarged for visibility. Click the bridge to move the train.' }));
+    var rowY = g.yHW + 24;
+    var names = ['Queensferry tower', 'Inchgarvie tower', 'Fife tower'];
+    g.towers.forEach(function (tx, i) {
+      svg.appendChild(s('text', { x: tx, y: rowY, 'class': 'svg-label', 'text-anchor': 'middle', text: names[i] }));
+      if (i < 2) {
+        var mx = (tx + g.towers[i + 1]) / 2;
+        svg.appendChild(s('text', { x: mx, y: rowY + 24, 'class': 'svg-span', 'text-anchor': 'middle',
+          text: '< ' + fmtInt((g.towers[i + 1] - tx) / g.k) + ' m main span >' }));
+      }
+    });
+    svg.appendChild(s('text', { x: 12, y: g.H - 10, 'class': 'svg-note', text: 'South Queensferry' }));
+    svg.appendChild(s('text', { x: g.W - 12, y: g.H - 10, 'class': 'svg-note', 'text-anchor': 'end', text: 'North Queensferry' }));
+    svg.appendChild(s('text', { x: g.W / 2, y: g.H - 10, 'class': 'svg-note', 'text-anchor': 'middle',
+      text: (ex === 1 ? 'True scale' : 'Height ' + ex + 'x, length true') + '. Train enlarged. Click the bridge to move the train.' }));
     svg.addEventListener('click', function (ev) {
       var r = svg.getBoundingClientRect();
       if (r.width > 0) { onJump(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); }
@@ -580,6 +598,7 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
     var hero = h('h1', { 'class': 'hero' });
     var sub = h('p', { 'class': 'sub' });
     var playBtn = h('button', { type: 'button', 'class': 'btn primary', 'aria-label': 'Play or pause the train' });
+    var statusEl = h('span', { 'class': 'status-pill', role: 'status' });
     var resetBtn = h('button', { type: 'button', 'class': 'btn', text: 'Restart' });
     var scrub = h('input', { type: 'range', min: 0, max: 1000, value: 0, 'class': 'scrub', 'aria-label': 'Train position along the bridge' });
     function seg(opts, current, onPick, tipFn) {
@@ -660,6 +679,7 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
 
     root.appendChild(h('header', { 'class': 'top' }, [hero, sub]));
     bridgeCard.appendChild(controls);
+    bridgeCard.appendChild(statusEl);
     root.appendChild(h('main', { 'class': 'main' }, [bridgeCard, h('div', { 'class': 'side' }, [counterCard, calloutCard])]));
     root.appendChild(h('section', { 'class': 'facts' }, [h('h2', { text: 'About the bridge' }), factsGrid]));
     root.appendChild(h('section', { 'class': 'facts' }, [h('h2', { text: 'Dimensions used to draw it' }), geomFacts]));
@@ -724,7 +744,7 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
       }
       calloutHead.textContent = 'At ' + (k * 10) + '% across, that is equivalent to';
       calloutSet(k).forEach(function (c) {
-        var li = h('li', { text: c.text });
+        var li = h('li', {}, [h('span', { 'class': 'eq-icon', 'aria-hidden': 'true', text: EQ_ICON[c.key] || '' }), h('span', { text: c.text })]);
         attachTip(li, function () {
           var m = EQ_META[c.key];
           return { title: m.label, lines: [m.detail, 'Source: ' + m.source] };
@@ -749,6 +769,8 @@ var EMBEDDED_ROWS = [{"Kind": "param", "Key": "steel_tonnes", "Label": "Steel in
       countSteel.textContent = fmtInt(P.steel_tonnes * fr) + ' of ' + fmtInt(P.steel_tonnes) + ' tonnes replaced (modelled split)';
       scrub.value = String(Math.round(state.p * 1000));
       playBtn.textContent = state.playing ? 'Pause' : (state.p >= 1 ? 'Replay' : 'Play');
+      var st = state.playing ? 'Playing' : (state.p >= 1 ? 'Finished' : (state.p === 0 ? 'Ready' : 'Paused'));
+      if (statusEl.textContent !== st) { statusEl.textContent = st; statusEl.setAttribute('data-s', st); }
       var k = Math.min(10, Math.floor(state.p * 10 + 1e-9));
       if (k !== state.lastK) { state.lastK = k; renderCallouts(k); }
     }
